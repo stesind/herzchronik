@@ -1,0 +1,417 @@
+package de.bpsync.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.bpsync.data.Measurement
+import java.time.LocalDate
+
+private const val HOUR = 3_600_000L
+private const val DAY = 24 * HOUR
+
+private val blePermissions: Array<String> =
+    if (Build.VERSION.SDK_INT >= 31) {
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(vm: MainViewModel) {
+    val context = LocalContext.current
+    val measurements by vm.measurements.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    val ble by vm.bleState.collectAsStateWithLifecycle()
+    val hcState by vm.hcState.collectAsStateWithLifecycle()
+    val device by vm.device.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
+    val writePulse by vm.writePulse.collectAsStateWithLifecycle()
+
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(message) {
+        message?.let {
+            vm.consumeMessage()
+            snackbar.showSnackbar(it)
+        }
+    }
+
+    var showScan by remember { mutableStateOf(false) }
+    var editPending by remember { mutableStateOf<PendingItem?>(null) }
+    var editMeasurement by remember { mutableStateOf<Measurement?>(null) }
+    var deleteMeasurement by remember { mutableStateOf<Measurement?>(null) }
+    var timeEditTarget by remember { mutableStateOf<Measurement?>(null) }
+
+    // --- Berechtigungen / Launcher ---
+    var afterBlePermission by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val blePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        if (result.values.all { it }) afterBlePermission?.invoke()
+        else vm.showMessage("Bluetooth-Berechtigung wurde nicht erteilt")
+        afterBlePermission = null
+    }
+
+    fun withBle(action: () -> Unit) {
+        val missing = blePermissions.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) action()
+        else {
+            afterBlePermission = action
+            blePermissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    val hcLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { vm.onHcPermissionResult() }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri -> uri?.let { vm.exportCsv(it) } }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("BP Sync") },
+                actions = {
+                    TextButton(onClick = { exportLauncher.launch("blutdruck_${LocalDate.now()}.csv") }) {
+                        Text("CSV-Export")
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // ---------- Gerät ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Blutdruckmessgerät", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            device.address?.let { "${device.name ?: "Unbekannt"} ($it)" }
+                                ?: "Noch kein Gerät ausgewählt",
+                        )
+                        Text(ble.status, style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = mode == ImportMode.CURRENT,
+                                onClick = { vm.setMode(ImportMode.CURRENT) },
+                                label = { Text("Aktuelle Messung") },
+                            )
+                            FilterChip(
+                                selected = mode == ImportMode.HISTORY,
+                                onClick = { vm.setMode(ImportMode.HISTORY) },
+                                label = { Text("Historie") },
+                            )
+                        }
+                        Text(
+                            if (mode == ImportMode.CURRENT)
+                                "Datum und Uhrzeit werden automatisch auf den Zeitpunkt des Empfangs gesetzt."
+                            else
+                                "Alle Messungen im Gerät werden eingelesen; Datum/Uhrzeit kannst du vor dem Import anpassen.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                withBle { vm.startScan(); showScan = true }
+                            }) { Text("Gerät suchen") }
+                            if (ble.keepConnecting) {
+                                Button(onClick = { vm.disconnect() }) { Text("Trennen") }
+                            } else {
+                                Button(onClick = { withBle { vm.connect() } }) { Text("Verbinden") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- Health Connect ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+                        when (hcState) {
+                            HcState.CHECKING -> Text("Prüfe …")
+                            HcState.UNAVAILABLE -> Text("Health Connect ist auf diesem Gerät nicht verfügbar.")
+                            HcState.UPDATE_REQUIRED -> {
+                                Text("Health Connect muss installiert bzw. aktualisiert werden.")
+                                Button(onClick = {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("market://details?id=com.google.android.apps.healthdata"),
+                                        ),
+                                    )
+                                }) { Text("Im Play Store öffnen") }
+                            }
+                            HcState.NEEDS_PERMISSION -> {
+                                Text("Zugriff auf Blutdruck und Herzfrequenz ist noch nicht erteilt.")
+                                Button(onClick = { hcLauncher.launch(vm.hcPermissions) }) {
+                                    Text("Berechtigungen erteilen")
+                                }
+                            }
+                            HcState.READY -> {
+                                Text("Verbunden. Neue Messungen werden automatisch geschrieben.")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(checked = writePulse, onCheckedChange = { vm.setWritePulse(it) })
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Puls als Herzfrequenz mitschreiben")
+                                }
+                                OutlinedButton(onClick = { vm.syncNow() }) { Text("Jetzt synchronisieren") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- Import-Vorschau (Historie) ----------
+            if (pending.isNotEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Import prüfen (${pending.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "Tippe auf eine Zeit, um Datum/Uhrzeit zu ändern. Mit den Knöpfen kannst du alle Zeiten auf einmal verschieben.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                OutlinedButton(onClick = { vm.shiftAllPending(-DAY) }) { Text("−1 Tag") }
+                                OutlinedButton(onClick = { vm.shiftAllPending(-HOUR) }) { Text("−1 Std") }
+                                OutlinedButton(onClick = { vm.shiftAllPending(HOUR) }) { Text("+1 Std") }
+                                OutlinedButton(onClick = { vm.shiftAllPending(DAY) }) { Text("+1 Tag") }
+                            }
+                            TextButton(onClick = { vm.setAllPendingToNow() }) { Text("Alle auf jetzt setzen") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { vm.commitPending() }) { Text("Importieren") }
+                                OutlinedButton(onClick = { vm.discardPending() }) { Text("Verwerfen") }
+                            }
+                        }
+                    }
+                }
+                items(pending, key = { "p${it.key}" }) { item ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = item.selected, onCheckedChange = { vm.togglePending(item.key) })
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clickable { editPending = item },
+                        ) {
+                            Text(
+                                "${item.raw.systolic}/${item.raw.diastolic} mmHg" +
+                                    (item.raw.pulse?.let { " · Puls $it" } ?: ""),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(formatMillis(item.measuredAt), style = MaterialTheme.typography.bodyMedium)
+                            item.raw.deviceTime?.let {
+                                Text(
+                                    "Gerätezeit: ${it.format(dateTimeFormat)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- Gespeicherte Messungen ----------
+            item {
+                Text(
+                    "Gespeicherte Messungen (${measurements.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            items(measurements, key = { it.id }) { m ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { editMeasurement = m }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${m.systolic}/${m.diastolic} mmHg" + (m.pulse?.let { " · Puls $it" } ?: ""),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(formatMillis(m.measuredAt), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        if (m.syncedToHc) "✓ HC" else "· offen",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+
+    // ---------- Dialoge ----------
+    if (showScan) {
+        AlertDialog(
+            onDismissRequest = { vm.stopScan(); showScan = false },
+            title = { Text(if (ble.scanning) "Suche läuft …" else "Gerät auswählen") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (ble.found.isEmpty()) {
+                        Text(
+                            "Noch nichts gefunden. Aktiviere Bluetooth am Messgerät (Messung durchführen bzw. Bluetooth-Taste halten).",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    ble.found.forEach { d ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    vm.selectDevice(d.address, d.name)
+                                    showScan = false
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(d.name ?: "Unbekannt", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                d.address + if (d.bonded) " · gekoppelt" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { withBle { vm.startScan() } }) { Text("Neu suchen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.stopScan(); showScan = false }) { Text("Schließen") }
+            },
+        )
+    }
+
+    editPending?.let { item ->
+        DateTimeDialog(
+            title = "Datum & Uhrzeit",
+            initialMillis = item.measuredAt,
+            offerShiftOthers = pending.size > 1,
+            onConfirm = { millis, shift ->
+                vm.setPendingTime(item.key, millis, shift)
+                editPending = null
+            },
+            onDismiss = { editPending = null },
+        )
+    }
+
+    editMeasurement?.let { m ->
+        AlertDialog(
+            onDismissRequest = { editMeasurement = null },
+            title = { Text("${m.systolic}/${m.diastolic} mmHg") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(formatMillis(m.measuredAt))
+                    Text("Quelle: ${m.source}", style = MaterialTheme.typography.bodySmall)
+                    m.deviceTime?.let {
+                        Text("Gerätezeit: ${formatMillis(it)}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { deleteMeasurement = m; editMeasurement = null }) { Text("Löschen") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { editMeasurement = null }) { Text("Schließen") }
+                    TextButton(onClick = {
+                        val target = m
+                        editMeasurement = null
+                        timeEditTarget = target
+                    }) { Text("Zeit ändern") }
+                }
+            },
+        )
+    }
+
+    timeEditTarget?.let { m ->
+        DateTimeDialog(
+            title = "Datum & Uhrzeit ändern",
+            initialMillis = m.measuredAt,
+            offerShiftOthers = false,
+            onConfirm = { millis, _ ->
+                vm.updateTime(m, millis)
+                timeEditTarget = null
+            },
+            onDismiss = { timeEditTarget = null },
+        )
+    }
+
+    deleteMeasurement?.let { m ->
+        AlertDialog(
+            onDismissRequest = { deleteMeasurement = null },
+            title = { Text("Messung löschen?") },
+            text = { Text("${m.systolic}/${m.diastolic} mmHg vom ${formatMillis(m.measuredAt)} wird auch aus Health Connect entfernt.") },
+            confirmButton = {
+                TextButton(onClick = { vm.delete(m); deleteMeasurement = null }) { Text("Löschen") }
+            },
+            dismissButton = { TextButton(onClick = { deleteMeasurement = null }) { Text("Abbrechen") } },
+        )
+    }
+}

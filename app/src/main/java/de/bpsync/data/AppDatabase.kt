@@ -1,0 +1,47 @@
+package de.bpsync.data
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface MeasurementDao {
+    @Query("SELECT * FROM measurements ORDER BY measuredAt DESC")
+    fun observeAll(): Flow<List<Measurement>>
+
+    @Query("SELECT * FROM measurements ORDER BY measuredAt ASC")
+    suspend fun getAll(): List<Measurement>
+
+    @Query("SELECT * FROM measurements WHERE syncedToHc = 0")
+    suspend fun getUnsynced(): List<Measurement>
+
+    @Query("SELECT COUNT(*) FROM measurements WHERE fingerprint = :fingerprint")
+    suspend fun countByFingerprint(fingerprint: String): Int
+
+    /** Gibt -1 zurück, wenn der Fingerprint schon existiert (Duplikat). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(m: Measurement): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(list: List<Measurement>): List<Long>
+
+    @Update
+    suspend fun update(m: Measurement)
+
+    @Delete
+    suspend fun delete(m: Measurement)
+
+    @Query("UPDATE measurements SET syncedToHc = 1 WHERE id IN (:ids)")
+    suspend fun markSynced(ids: List<Long>)
+}
+
+@Database(entities = [Measurement::class], version = 1, exportSchema = false)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun measurementDao(): MeasurementDao
+}
