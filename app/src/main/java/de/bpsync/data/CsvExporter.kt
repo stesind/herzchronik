@@ -20,7 +20,7 @@ object CsvExporter {
     val header = listOf(
         "id", "datum", "uhrzeit", "zeitstempel_iso",
         "systolisch_mmHg", "diastolisch_mmHg", "puls_bpm", "mittlerer_druck_mmHg",
-        "gewicht_kg", "medikation", "medikament_eingenommen",
+        "gewicht_kg", "medikation", "medikament_eingenommen", "notiz",
         "quelle", "geraetezeit", "unregelmaessiger_puls", "health_connect",
     )
 
@@ -44,6 +44,7 @@ object CsvExporter {
                 m.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty(),
                 m.medication.orEmpty(),
                 if (m.medication != null) (if (m.medicationTaken) "ja" else "nein") else "",
+                m.note.orEmpty(),
                 m.source,
                 deviceTime.orEmpty(),
                 if (m.irregularPulse) "ja" else "nein",

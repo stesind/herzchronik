@@ -260,6 +260,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Speichert eine optionale Notiz zu einer Messung in der Datenbank. */
+    fun updateNote(m: Measurement, note: String) {
+        viewModelScope.launch {
+            dao.update(
+                m.copy(
+                    note = note.trim().takeIf { it.isNotEmpty() },
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
+    /** Fügt eine manuell eingegebene Messung in die Datenbank ein und synchronisiert mit Health Connect. */
+    fun addManualMeasurement(
+        systolic: Int,
+        diastolic: Int,
+        pulse: Int?,
+        measuredAt: Long,
+        weightKg: Float?,
+        medicationTaken: Boolean,
+        note: String?,
+    ) {
+        viewModelScope.launch {
+            val profile = bpApp.userProfile.profile.value
+            val roundedWeight = weightKg?.let(::roundWeightTenths)
+            val med = profile.medication.trim().takeIf { it.isNotEmpty() }
+            val entity = Measurement(
+                systolic = systolic,
+                diastolic = diastolic,
+                pulse = pulse,
+                measuredAt = measuredAt,
+                source = "manuell",
+                weightKg = roundedWeight,
+                medication = med,
+                medicationTaken = med != null && medicationTaken,
+                note = note?.trim()?.takeIf { it.isNotEmpty() },
+                updatedAt = System.currentTimeMillis(),
+            )
+            dao.insert(entity)
+            if (roundedWeight != null) {
+                bpApp.userProfile.setWeightKg(roundedWeight)
+            }
+            val label = "$systolic/$diastolic"
+            _message.value = when (val outcome = syncUnsynced()) {
+                is SyncOutcome.Synced -> "Messung $label gespeichert und mit Health Connect synchronisiert"
+                is SyncOutcome.Failed -> "Messung $label gespeichert. ${outcome.message}"
+                else -> "Messung $label gespeichert"
+            }
+        }
+    }
+
     fun delete(m: Measurement) {
         viewModelScope.launch {
             if (m.syncedToHc && refreshHcNow() == HcState.READY) {

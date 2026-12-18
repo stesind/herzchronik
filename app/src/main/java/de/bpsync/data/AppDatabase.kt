@@ -43,7 +43,7 @@ interface MeasurementDao {
     suspend fun markSynced(ids: List<Long>)
 }
 
-@Database(entities = [Measurement::class], version = 3, exportSchema = false)
+@Database(entities = [Measurement::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun measurementDao(): MeasurementDao
 
@@ -58,6 +58,12 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE measurements ADD COLUMN medication TEXT")
                 db.execSQL("ALTER TABLE measurements ADD COLUMN medicationTaken INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN note TEXT")
             }
         }
     }

@@ -171,12 +171,14 @@ object PdfReportExporter {
                 catPaint.color = assessment.category.colorHex.toInt()
                 canvas.drawText(assessment.category.shortLabel, COL_CAT, baseline, catPaint)
 
-                val medStr = when {
+                val medPart = when {
                     m.medication != null -> (if (m.medicationTaken) "✓ " else "✗ ") + m.medication
                     m.medicationTaken -> "✓"
-                    else -> "–"
+                    else -> null
                 }
-                canvas.drawText(ellipsize(medStr, cellPaint, MARGIN + CONTENT_W - COL_MED - 4f), COL_MED, baseline, cellPaint)
+                val notePart = m.note?.trim()?.takeIf { it.isNotEmpty() }
+                val medAndNote = listOfNotNull(medPart, notePart).joinToString(" · ").ifEmpty { "–" }
+                canvas.drawText(ellipsize(medAndNote, cellPaint, MARGIN + CONTENT_W - COL_MED - 4f), COL_MED, baseline, cellPaint)
 
                 y += rowH
                 canvas.drawLine(MARGIN, y, MARGIN + CONTENT_W, y, linePaint)
@@ -430,7 +432,7 @@ object PdfReportExporter {
         canvas.drawText("Puls", COL_PULSE, baseline, p)
         canvas.drawText("Gewicht", COL_WEIGHT, baseline, p)
         canvas.drawText("Bereich", COL_CAT, baseline, p)
-        canvas.drawText("Medikation", COL_MED, baseline, p)
+        canvas.drawText("Medikation / Notiz", COL_MED, baseline, p)
         return startY + TABLE_HEADER_H
     }
 
