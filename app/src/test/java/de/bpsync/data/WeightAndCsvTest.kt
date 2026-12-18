@@ -35,9 +35,10 @@ class WeightAndCsvTest {
             weightKg = 80.3f,
             medication = "Ramipril 5 mg",
             medicationTaken = true,
+            note = "nach Sport",
         )
         val csv = CsvExporter.toCsv(listOf(m), ZoneOffset.UTC)
-        assertTrue(csv.contains(";gewicht_kg;medikation;medikament_eingenommen;"))
-        assertTrue(csv.contains(";80,3;Ramipril 5 mg;ja;"))
+        assertTrue(csv.contains(";gewicht_kg;medikation;medikament_eingenommen;notiz;"))
+        assertTrue(csv.contains(";80,3;Ramipril 5 mg;ja;nach Sport;"))
     }
 }

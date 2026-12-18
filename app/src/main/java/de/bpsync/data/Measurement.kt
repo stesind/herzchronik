@@ -36,4 +36,5 @@ data class Measurement(
     val weightKg: Float? = null,
     val medication: String? = null,
     val medicationTaken: Boolean = false,
+    val note: String? = null,
 )
