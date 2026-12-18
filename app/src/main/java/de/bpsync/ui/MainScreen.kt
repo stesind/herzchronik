@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.bpsync.data.Measurement
 import java.time.LocalDate
@@ -71,6 +72,7 @@ fun MainScreen(vm: MainViewModel) {
     val device by vm.device.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
+    val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -105,6 +107,13 @@ fun MainScreen(vm: MainViewModel) {
             afterBlePermission = action
             blePermissionLauncher.launch(missing.toTypedArray())
         }
+    }
+
+    // Dauersuche nur im Vordergrund: beim Fortsetzen (oder Einschalten des Schalters) starten,
+    // beim Pausieren (oder Ausschalten) beenden.
+    LifecycleResumeEffect(autoEnabled) {
+        if (autoEnabled) withBle { vm.onForeground() }
+        onPauseOrDispose { vm.onBackground() }
     }
 
     val hcLauncher = rememberLauncherForActivityResult(
@@ -165,16 +174,23 @@ fun MainScreen(vm: MainViewModel) {
                                 "Alle Messungen im Gerät werden eingelesen; Datum/Uhrzeit kannst du vor dem Import anpassen.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                withBle { vm.startScan(); showScan = true }
-                            }) { Text("Gerät suchen") }
-                            if (ble.keepConnecting) {
-                                Button(onClick = { vm.disconnect() }) { Text("Trennen") }
-                            } else {
-                                Button(onClick = { withBle { vm.connect() } }) { Text("Verbinden") }
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = autoEnabled,
+                                onCheckedChange = { vm.setAutoEnabled(it) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Dauernd nach dem Gerät suchen (solange die App offen ist)")
                         }
+                        Text(
+                            "Das Gerät muss nicht gekoppelt werden. Starte die Messung; sobald sie beendet ist, " +
+                                    "verbindet sich die App automatisch und holt die Daten ab. Beim ersten Mal wird das " +
+                                    "Gerät automatisch erkannt und gespeichert.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedButton(onClick = {
+                            withBle { vm.startScan(); showScan = true }
+                        }) { Text("Gerät manuell auswählen") }
                     }
                 }
             }
@@ -258,7 +274,7 @@ fun MainScreen(vm: MainViewModel) {
                         ) {
                             Text(
                                 "${item.raw.systolic}/${item.raw.diastolic} mmHg" +
-                                    (item.raw.pulse?.let { " · Puls $it" } ?: ""),
+                                        (item.raw.pulse?.let { " · Puls $it" } ?: ""),
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Text(formatMillis(item.measuredAt), style = MaterialTheme.typography.bodyMedium)
@@ -315,7 +331,8 @@ fun MainScreen(vm: MainViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (ble.found.isEmpty()) {
                         Text(
-                            "Noch nichts gefunden. Aktiviere Bluetooth am Messgerät (Messung durchführen bzw. Bluetooth-Taste halten).",
+                            "Noch nichts gefunden. Das Gerät sendet erst nach einer abgeschlossenen Messung: " +
+                                    "lass dieses Fenster offen und führe eine Messung durch.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
