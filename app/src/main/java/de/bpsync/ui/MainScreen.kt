@@ -74,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -81,6 +82,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
@@ -492,105 +494,168 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                             latest.diastolic,
                             userProfile,
                         )
+                        val categoryColor = Color(assessment.category.colorHex)
                         item(key = "hero_latest") {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(22.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                                tonalElevation = 1.dp,
+                                border = BorderStroke(1.2.dp, categoryColor.copy(alpha = 0.35f)),
+                                shadowElevation = 2.dp,
                             ) {
-                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                Column(
+                                    modifier = Modifier.background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                categoryColor.copy(alpha = 0.16f),
+                                                categoryColor.copy(alpha = 0.05f),
+                                                Color.Transparent,
+                                            ),
+                                        ),
+                                    ),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .background(categoryColor),
+                                    )
+                                    Column(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        Column(Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    stringResource(R.string.main_current_assessment),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    letterSpacing = 0.3.sp,
+                                                    color = categoryColor,
+                                                )
+                                                Text(
+                                                    formatMillis(latest.measuredAt),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            BpIndicatorPill(assessment, fullLabel = true)
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Bottom,
+                                        ) {
                                             Text(
-                                                stringResource(R.string.main_current_assessment),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                "${latest.systolic}",
+                                                style = MaterialTheme.typography.displayMedium.copy(
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                                fontWeight = FontWeight.Bold,
                                             )
                                             Text(
-                                                formatMillis(latest.measuredAt),
+                                                " / ",
+                                                style = MaterialTheme.typography.headlineMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(bottom = 4.dp),
+                                            )
+                                            Text(
+                                                "${latest.diastolic}",
+                                                style = MaterialTheme.typography.displayMedium.copy(
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                "mmHg",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(bottom = 8.dp),
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            latest.pulse?.let { p ->
+                                                Surface(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                                    ),
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Favorite,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.secondary,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text(
+                                                            "$p bpm",
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        BpScaleBar(assessment.category)
+
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                BloodPressureClassifier.localizedDetail(context, assessment, userProfile),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                            Text(
+                                                BloodPressureClassifier.localizedTargetSummary(context, userProfile),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
                                         }
-                                        BpIndicatorPill(assessment, fullLabel = true)
-                                    }
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.Bottom,
-                                    ) {
-                                        Text(
-                                            "${latest.systolic} / ${latest.diastolic}",
-                                            style = MaterialTheme.typography.displaySmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "mmHg",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(bottom = 6.dp),
-                                        )
-                                        Spacer(Modifier.weight(1f))
-                                        latest.pulse?.let { p ->
-                                            Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                            ),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Favorite,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.secondary,
-                                                        modifier = Modifier.size(16.dp),
+                                                WeightStepperRow(
+                                                    weightKg = latest.weightKg ?: userProfile.weightKg,
+                                                    locale = locale,
+                                                    onDecrease = { vm.stepMeasurementWeight(latest, -1) },
+                                                    onIncrease = { vm.stepMeasurementWeight(latest, +1) },
+                                                )
+                                                val latestMed = latest.medication
+                                                    ?: userProfile.medication.trim().takeIf { it.isNotEmpty() }
+                                                if (latestMed != null) {
+                                                    HorizontalDivider(
+                                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                                                     )
-                                                    Spacer(Modifier.width(4.dp))
-                                                    Text(
-                                                        "$p bpm",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    MedicationTakenRow(
+                                                        medication = latestMed,
+                                                        taken = latest.medicationTaken,
+                                                        onTakenChange = { vm.setMeasurementMedicationTaken(latest, it) },
                                                     )
                                                 }
                                             }
                                         }
-                                    }
-
-                                    BpScaleBar(assessment.category)
-                                    Text(
-                                        BloodPressureClassifier.localizedDetail(context, assessment, userProfile),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        BloodPressureClassifier.localizedTargetSummary(context, userProfile),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                    WeightStepperRow(
-                                        weightKg = latest.weightKg ?: userProfile.weightKg,
-                                        locale = locale,
-                                        onDecrease = { vm.stepMeasurementWeight(latest, -1) },
-                                        onIncrease = { vm.stepMeasurementWeight(latest, +1) },
-                                    )
-                                    val latestMed = latest.medication
-                                        ?: userProfile.medication.trim().takeIf { it.isNotEmpty() }
-                                    if (latestMed != null) {
-                                        MedicationTakenRow(
-                                            medication = latestMed,
-                                            taken = latest.medicationTaken,
-                                            onTakenChange = { vm.setMeasurementMedicationTaken(latest, it) },
-                                        )
                                     }
                                 }
                             }
@@ -1270,6 +1335,7 @@ private fun BpIndicatorPill(assessment: BpAssessment, fullLabel: Boolean) {
     Surface(
         shape = RoundedCornerShape(50),
         color = color.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.30f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
