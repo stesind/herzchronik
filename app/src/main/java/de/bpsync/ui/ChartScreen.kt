@@ -1,0 +1,561 @@
+package de.bpsync.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import de.bpsync.data.BloodPressureClassifier
+import de.bpsync.data.Measurement
+import de.bpsync.data.UserProfile
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+private enum class ChartRange(val label: String, val days: Long?) {
+    DAYS_7("7 Tage", 7),
+    DAYS_30("30 Tage", 30),
+    DAYS_90("90 Tage", 90),
+    ALL("Alle", null),
+}
+
+private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
+
+private val ColorSystolic = Color(0xFFD32F2F)
+private val ColorDiastolic = Color(0xFF1976D2)
+private val ColorPulse = Color(0xFF7B1FA2)
+private val ColorWeight = Color(0xFF00796B)
+private val ColorGuideGood = Color(0xFF2E7D32)
+private val ColorGuideHigh = Color(0xFFEF6C00)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun ChartScreen(
+    measurements: List<Measurement>,
+    userProfile: UserProfile,
+    onBack: () -> Unit,
+) {
+    var range by remember { mutableStateOf(ChartRange.ALL) }
+    var showPulse by remember { mutableStateOf(true) }
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+
+    val filtered = remember(measurements, range) {
+        val now = System.currentTimeMillis()
+        val cutoff = range.days?.let { now - it * 86_400_000L }
+        measurements
+            .filter { cutoff == null || it.measuredAt >= cutoff }
+            .sortedBy { it.measuredAt }
+    }
+
+    val selected = remember(filtered, selectedId) {
+        filtered.firstOrNull { it.id == selectedId } ?: filtered.lastOrNull()
+    }
+
+    val withWeight = remember(filtered) {
+        filtered.filter { it.weightKg != null }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Diagramm") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Zurück",
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // ---------- Zeitraum & Optionen ----------
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ChartRange.entries.forEach { r ->
+                        FilterChip(
+                            selected = range == r,
+                            onClick = { range = r },
+                            label = { Text(r.label) },
+                        )
+                    }
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Keine Messungen", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "In diesem Zeitraum sind noch keine gespeicherten Messungen vorhanden.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            } else {
+                // ---------- Blutdruck- & Puls-Diagramm ----------
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "Blutdruckverlauf",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                FilterChip(
+                                    selected = showPulse,
+                                    onClick = { showPulse = !showPulse },
+                                    label = { Text("Puls") },
+                                )
+                            }
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                LegendItem(ColorSystolic, "Systolisch")
+                                LegendItem(ColorDiastolic, "Diastolisch")
+                                if (showPulse) LegendItem(ColorPulse, "Puls")
+                            }
+
+                            BpLineChart(
+                                items = filtered,
+                                showPulse = showPulse,
+                                selectedId = selected?.id,
+                                onSelect = { selectedId = it.id },
+                            )
+
+                            selected?.let { m ->
+                                val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
+                                HorizontalDivider()
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "${formatMillis(m.measuredAt)} · ${assessment.category.label}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color(assessment.category.colorHex),
+                                    )
+                                    Text(
+                                        "${m.systolic}/${m.diastolic} mmHg" +
+                                            (m.pulse?.let { " · Puls $it bpm" } ?: "") +
+                                            (m.weightKg?.let { " · ${String.format(Locale.GERMANY, "%.1f kg", it)}" } ?: "") +
+                                            if (m.medicationTaken) " · Med. ✓" else "",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider()
+                            val avgSys = filtered.map { it.systolic }.average().roundToInt()
+                            val avgDia = filtered.map { it.diastolic }.average().roundToInt()
+                            val pulses = filtered.mapNotNull { it.pulse }
+                            val avgPulse = if (pulses.isNotEmpty()) pulses.average().roundToInt() else null
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                StatBlock("Messungen", "${filtered.size}")
+                                StatBlock("Ø Blutdruck", "$avgSys/$avgDia")
+                                StatBlock("Min / Max Sys", "${filtered.minOf { it.systolic }} / ${filtered.maxOf { it.systolic }}")
+                                if (avgPulse != null) StatBlock("Ø Puls", "$avgPulse")
+                            }
+                        }
+                    }
+                }
+
+                // ---------- Gewichtsverlauf (wenn Gewichte vorhanden sind) ----------
+                if (withWeight.isNotEmpty()) {
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Gewichtsverlauf (kg)", style = MaterialTheme.typography.titleMedium)
+                                WeightLineChart(
+                                    items = withWeight,
+                                    selectedId = selected?.id,
+                                    onSelect = { selectedId = it.id },
+                                )
+                                HorizontalDivider()
+                                val weights = withWeight.mapNotNull { it.weightKg }
+                                val avgW = weights.average()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    StatBlock("Ø Gewicht", String.format(Locale.GERMANY, "%.1f kg", avgW))
+                                    StatBlock("Min", String.format(Locale.GERMANY, "%.1f kg", weights.min()))
+                                    StatBlock("Max", String.format(Locale.GERMANY, "%.1f kg", weights.max()))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun StatBlock(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun BpLineChart(
+    items: List<Measurement>,
+    showPulse: Boolean,
+    selectedId: Long?,
+    onSelect: (Measurement) -> Unit,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val selectionLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    val zone = ZoneId.systemDefault()
+
+    val allValues = buildList {
+        items.forEach { m ->
+            add(m.systolic)
+            add(m.diastolic)
+            if (showPulse) m.pulse?.let { add(it) }
+        }
+        add(80)
+        add(140)
+    }
+    val minVal = ((allValues.min() - 10).coerceAtLeast(40) / 10) * 10
+    val maxVal = (((allValues.max() + 10) + 9) / 10) * 10
+    val span = (maxVal - minVal).coerceAtLeast(20).toFloat()
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .pointerInput(items) {
+                detectTapGestures { offset ->
+                    if (items.isEmpty()) return@detectTapGestures
+                    val leftPad = 40.dp.toPx()
+                    val rightPad = 12.dp.toPx()
+                    val plotW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+                    val nearest = items.indices.minByOrNull { idx ->
+                        val x = xForIndex(idx, items.size, leftPad, plotW)
+                        abs(x - offset.x)
+                    }
+                    if (nearest != null) onSelect(items[nearest])
+                }
+            },
+    ) {
+        val leftPad = 40.dp.toPx()
+        val rightPad = 12.dp.toPx()
+        val topPad = 12.dp.toPx()
+        val bottomPad = 24.dp.toPx()
+        val plotW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+        val plotH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+        fun yFor(v: Float): Float = topPad + plotH * (1f - (v - minVal) / span)
+
+        // Horizontales Raster + Y-Achsen-Beschriftung
+        val steps = 4
+        for (i in 0..steps) {
+            val value = minVal + (span * i / steps).roundToInt()
+            val y = yFor(value.toFloat())
+            drawLine(gridColor, Offset(leftPad, y), Offset(leftPad + plotW, y), strokeWidth = 1.dp.toPx())
+            val measured = textMeasurer.measure(value.toString(), labelStyle)
+            drawText(
+                measured,
+                topLeft = Offset(
+                    (leftPad - measured.size.width - 6.dp.toPx()).coerceAtLeast(0f),
+                    y - measured.size.height / 2f,
+                ),
+            )
+        }
+
+        // Richtlinien (120 optimal, 140/90 erhöht)
+        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+        for ((refVal, refColor) in listOf(120 to ColorGuideGood, 140 to ColorGuideHigh, 90 to ColorGuideHigh)) {
+            if (refVal in minVal..maxVal) {
+                val y = yFor(refVal.toFloat())
+                drawLine(
+                    color = refColor.copy(alpha = 0.45f),
+                    start = Offset(leftPad, y),
+                    end = Offset(leftPad + plotW, y),
+                    strokeWidth = 1.2.dp.toPx(),
+                    pathEffect = dash,
+                )
+            }
+        }
+
+        // Vertikale Markierung der ausgewählten Messung
+        val selIdx = items.indexOfFirst { it.id == selectedId }
+        if (selIdx >= 0) {
+            val sx = xForIndex(selIdx, items.size, leftPad, plotW)
+            drawLine(
+                color = selectionLineColor,
+                start = Offset(sx, topPad),
+                end = Offset(sx, topPad + plotH),
+                strokeWidth = 1.5.dp.toPx(),
+            )
+        }
+
+        fun drawSeries(values: List<Int?>, color: Color, dashed: Boolean = false) {
+            val path = Path()
+            var started = false
+            val pts = mutableListOf<Pair<Int, Offset>>()
+            values.forEachIndexed { idx, v ->
+                if (v != null) {
+                    val pt = Offset(xForIndex(idx, items.size, leftPad, plotW), yFor(v.toFloat()))
+                    pts += idx to pt
+                    if (!started) {
+                        path.moveTo(pt.x, pt.y)
+                        started = true
+                    } else {
+                        path.lineTo(pt.x, pt.y)
+                    }
+                }
+            }
+            if (pts.size >= 2) {
+                drawPath(
+                    path = path,
+                    color = color,
+                    style = Stroke(
+                        width = if (dashed) 2.dp.toPx() else 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                        pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) else null,
+                    ),
+                )
+            }
+            pts.forEach { (idx, pt) ->
+                val isSelected = items[idx].id == selectedId
+                drawCircle(
+                    color = color,
+                    radius = if (isSelected) 5.5.dp.toPx() else 3.5.dp.toPx(),
+                    center = pt,
+                )
+            }
+        }
+
+        drawSeries(items.map { it.systolic }, ColorSystolic)
+        drawSeries(items.map { it.diastolic }, ColorDiastolic)
+        if (showPulse) drawSeries(items.map { it.pulse }, ColorPulse, dashed = true)
+
+        // X-Achsen-Daten (Anfang, Mitte, Ende)
+        val labelIndices = when {
+            items.size == 1 -> listOf(0)
+            items.size == 2 -> listOf(0, 1)
+            else -> listOf(0, items.size / 2, items.lastIndex)
+        }
+        labelIndices.distinct().forEach { idx ->
+            val label = Instant.ofEpochMilli(items[idx].measuredAt).atZone(zone).format(shortDateFmt)
+            val measured = textMeasurer.measure(label, labelStyle)
+            val x = xForIndex(idx, items.size, leftPad, plotW)
+            val drawX = (x - measured.size.width / 2f)
+                .coerceIn(leftPad, (size.width - measured.size.width).coerceAtLeast(leftPad))
+            drawText(measured, topLeft = Offset(drawX, topPad + plotH + 6.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun WeightLineChart(
+    items: List<Measurement>,
+    selectedId: Long?,
+    onSelect: (Measurement) -> Unit,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val selectionLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    val zone = ZoneId.systemDefault()
+
+    val weights = items.mapNotNull { it.weightKg }
+    val minW = floor((weights.min() - 0.5f).toDouble()).toFloat().coerceAtLeast(0f)
+    val maxW = ceil((weights.max() + 0.5f).toDouble()).toFloat()
+    val span = (maxW - minW).coerceAtLeast(1f)
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp)
+            .pointerInput(items) {
+                detectTapGestures { offset ->
+                    if (items.isEmpty()) return@detectTapGestures
+                    val leftPad = 44.dp.toPx()
+                    val rightPad = 12.dp.toPx()
+                    val plotW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+                    val nearest = items.indices.minByOrNull { idx ->
+                        val x = xForIndex(idx, items.size, leftPad, plotW)
+                        abs(x - offset.x)
+                    }
+                    if (nearest != null) onSelect(items[nearest])
+                }
+            },
+    ) {
+        val leftPad = 44.dp.toPx()
+        val rightPad = 12.dp.toPx()
+        val topPad = 12.dp.toPx()
+        val bottomPad = 24.dp.toPx()
+        val plotW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+        val plotH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+        fun yFor(v: Float): Float = topPad + plotH * (1f - (v - minW) / span)
+
+        val steps = 3
+        for (i in 0..steps) {
+            val value = minW + span * i / steps
+            val y = yFor(value)
+            drawLine(gridColor, Offset(leftPad, y), Offset(leftPad + plotW, y), strokeWidth = 1.dp.toPx())
+            val text = String.format(Locale.GERMANY, "%.1f", value)
+            val measured = textMeasurer.measure(text, labelStyle)
+            drawText(
+                measured,
+                topLeft = Offset(
+                    (leftPad - measured.size.width - 6.dp.toPx()).coerceAtLeast(0f),
+                    y - measured.size.height / 2f,
+                ),
+            )
+        }
+
+        val selIdx = items.indexOfFirst { it.id == selectedId }
+        if (selIdx >= 0) {
+            val sx = xForIndex(selIdx, items.size, leftPad, plotW)
+            drawLine(
+                color = selectionLineColor,
+                start = Offset(sx, topPad),
+                end = Offset(sx, topPad + plotH),
+                strokeWidth = 1.5.dp.toPx(),
+            )
+        }
+
+        val path = Path()
+        val pts = mutableListOf<Pair<Int, Offset>>()
+        items.forEachIndexed { idx, m ->
+            val w = m.weightKg ?: return@forEachIndexed
+            val pt = Offset(xForIndex(idx, items.size, leftPad, plotW), yFor(w))
+            pts += idx to pt
+            if (pts.size == 1) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+        }
+        if (pts.size >= 2) {
+            drawPath(
+                path = path,
+                color = ColorWeight,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+        }
+        pts.forEach { (idx, pt) ->
+            val isSelected = items[idx].id == selectedId
+            drawCircle(
+                color = ColorWeight,
+                radius = if (isSelected) 5.5.dp.toPx() else 3.5.dp.toPx(),
+                center = pt,
+            )
+        }
+
+        val labelIndices = when {
+            items.size == 1 -> listOf(0)
+            items.size == 2 -> listOf(0, 1)
+            else -> listOf(0, items.size / 2, items.lastIndex)
+        }
+        labelIndices.distinct().forEach { idx ->
+            val label = Instant.ofEpochMilli(items[idx].measuredAt).atZone(zone).format(shortDateFmt)
+            val measured = textMeasurer.measure(label, labelStyle)
+            val x = xForIndex(idx, items.size, leftPad, plotW)
+            val drawX = (x - measured.size.width / 2f)
+                .coerceIn(leftPad, (size.width - measured.size.width).coerceAtLeast(leftPad))
+            drawText(measured, topLeft = Offset(drawX, topPad + plotH + 6.dp.toPx()))
+        }
+    }
+}
+
+private fun xForIndex(index: Int, count: Int, leftPad: Float, plotWidth: Float): Float =
+    if (count <= 1) leftPad + plotWidth / 2f
+    else leftPad + plotWidth * index / (count - 1).toFloat()
