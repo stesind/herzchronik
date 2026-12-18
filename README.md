@@ -60,4 +60,6 @@ Diese App dient der persönlichen Dokumentation und Übersicht. Die Blutdruck-Ei
 
 ## Lizenz
 
-Dieses Projekt steht unter der **MIT-Lizenz** – Details siehe [LICENSE](LICENSE).
+Copyright © 2026 Steffen Sindzinski
+
+Dieses Projekt steht unter der **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – Details siehe [LICENSE](LICENSE).
