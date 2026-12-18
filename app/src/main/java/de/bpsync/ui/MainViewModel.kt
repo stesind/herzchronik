@@ -97,6 +97,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        viewModelScope.launch {
+            // Ist noch kein Gerät gewählt, merkt sich die App das erste erkannte Blutdruckgerät.
+            ble.seenDevices.collect { seen ->
+                if (_device.value.address == null) {
+                    storeDevice(seen.address, seen.name)
+                    _message.value = "Gerät erkannt und gespeichert: ${seen.name ?: seen.address}"
+                }
+            }
+        }
         refreshHc()
     }
 
@@ -104,31 +113,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMode(m: ImportMode) { _mode.value = m }
 
-    fun selectDevice(address: String, name: String?) {
+    private fun storeDevice(address: String, name: String?) {
         prefs.edit().putString("device_address", address).putString("device_name", name).apply()
         _device.value = DeviceInfo(address, name)
+        ble.setTarget(address, name)
+    }
+
+    fun selectDevice(address: String, name: String?) {
+        storeDevice(address, name)
         ble.stopScan()
     }
 
     fun startScan() = ble.startScan()
     fun stopScan() = ble.stopScan()
 
-    fun connect() {
-        val addr = _device.value.address
-        if (addr == null) {
-            _message.value = "Bitte zuerst ein Gerät suchen und auswählen"
-            return
-        }
-        ble.connect(addr)
+    // ---------- Automatische Dauersuche (nur im Vordergrund) ----------
+
+    private val _autoEnabled = MutableStateFlow(prefs.getBoolean("auto_scan", true))
+    val autoEnabled = _autoEnabled.asStateFlow()
+
+    /** Schalter in der Oberfläche; Start/Stopp der Suche folgt dem Lebenszyklus (siehe onForeground). */
+    fun setAutoEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("auto_scan", enabled).apply()
+        _autoEnabled.value = enabled
     }
 
-    fun disconnect() = ble.disconnect()
+    /** App kommt in den Vordergrund (oder Schalter wurde eingeschaltet): Dauersuche starten. */
+    fun onForeground() {
+        if (_autoEnabled.value) ble.startAuto(_device.value.address, _device.value.name)
+    }
+
+    /** App verlässt den Vordergrund (oder Schalter wurde ausgeschaltet): Suche und Verbindung beenden. */
+    fun onBackground() = ble.stopAuto()
 
     fun showMessage(text: String) { _message.value = text }
     fun consumeMessage() { _message.value = null }
 
     override fun onCleared() {
-        ble.disconnect()
+        ble.close()
         super.onCleared()
     }
 
@@ -171,7 +193,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val outcome = syncUnsynced()
         if (outcome !is SyncOutcome.Failed) {
             _message.value = "Aktuelle Messung ${latest.systolic}/${latest.diastolic} gespeichert" +
-                if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
+                    if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
         }
     }
 
@@ -239,7 +261,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val outcome = syncUnsynced()
             if (outcome !is SyncOutcome.Failed) {
                 _message.value = "$inserted Messung(en) importiert" +
-                    if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
+                        if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
             }
         }
     }
