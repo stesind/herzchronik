@@ -32,10 +32,12 @@
     <string name="menu_csv_export">CSV export</string>
     <string name="menu_csv_import">CSV import</string>
     <string name="menu_readme">README</string>
+    <string name="menu_privacy">Privacy Policy</string>
     <string name="menu_license">License</string>
 
     <!-- Document viewer -->
     <string name="doc_readme_title">README</string>
+    <string name="doc_privacy_title">Privacy Policy</string>
     <string name="doc_license_title">License (GPL-3.0)</string>
     <string name="doc_license_header">GNU General Public License v3.0 or later</string>
     <string name="doc_license_copyright">Copyright © 2026 Steffen Sindzinski</string>

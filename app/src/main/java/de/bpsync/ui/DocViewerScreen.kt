@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import de.bpsync.R
 import de.bpsync.data.AppLocale
 
-enum class DocType { README, LICENSE }
+enum class DocType { README, PRIVACY, LICENSE }
 
 private sealed interface MarkdownBlock {
     data class Heading(val level: Int, val text: String) : MarkdownBlock
@@ -64,6 +64,7 @@ fun DocViewerScreen(
     }
     val assetName = when (docType) {
         DocType.README -> if (isGerman) "README.de.md" else "README.md"
+        DocType.PRIVACY -> if (isGerman) "PRIVACY.de.md" else "PRIVACY.md"
         DocType.LICENSE -> "LICENSE"
     }
     val rawContent = remember(assetName) {
@@ -74,6 +75,7 @@ fun DocViewerScreen(
 
     val title = when (docType) {
         DocType.README -> stringResource(R.string.doc_readme_title)
+        DocType.PRIVACY -> stringResource(R.string.doc_privacy_title)
         DocType.LICENSE -> stringResource(R.string.doc_license_title)
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -112,7 +114,7 @@ fun DocViewerScreen(
 
         SelectionContainer {
             when (docType) {
-                DocType.README -> {
+                DocType.README, DocType.PRIVACY -> {
                     val blocks = remember(rawContent) { parseMarkdown(rawContent) }
                     val inlineCodeBg = MaterialTheme.colorScheme.surfaceContainerHighest
                     val linkColor = MaterialTheme.colorScheme.primary
@@ -268,8 +270,9 @@ private fun parseMarkdown(markdown: String): List<MarkdownBlock> {
         val trimmed = raw.trim()
         when {
             trimmed.isEmpty() -> i++
-            // Sprach-Umschalter-Zeile aus dem GitHub-README ausblenden (App wählt Sprache automatisch)
-            trimmed.contains("README.de.md") || trimmed.contains("README.md") -> i++
+            // Sprach-Umschalter-Zeile aus dem GitHub-Dokument ausblenden (App wählt Sprache automatisch)
+            trimmed.contains(" | ") &&
+                (trimmed.contains("README.") || trimmed.contains("PRIVACY.")) -> i++
             trimmed.startsWith("```") -> {
                 val codeLines = mutableListOf<String>()
                 i++

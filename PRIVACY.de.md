@@ -1,0 +1,56 @@
+# Datenschutzerklärung – BP Sync
+
+[English](PRIVACY.md) | **Deutsch**
+
+Stand: Dezember 2026
+
+## 1. Überblick
+
+**BP Sync** ist eine datensparsame Open-Source-Android-App zur Erfassung und Auswertung von Blutdruckmessungen. Die App ist so konzipiert, dass **keinerlei personenbezogene Daten oder Gesundheitsdaten an den Entwickler oder externe Server übertragen werden**.
+
+- Kein Nutzerkonto und keine Registrierung
+- Keine Cloud-Server des Entwicklers
+- Keine Analyse-, Tracking-, Absturz- oder Werbe-SDKs
+- Vollständiger Quellcode öffentlich einsehbar unter GNU GPL v3.0 oder neuer
+
+## 2. Lokal gespeicherte Daten
+
+Alle erfassten Werte und Einstellungen werden ausschließlich lokal auf Ihrem Android-Gerät gespeichert (in der lokalen SQLite/Room-Datenbank `bpsync.db` sowie in den Android `SharedPreferences`):
+
+- **Messwerte**: systolischer/diastolischer Blutdruck, Puls, Hinweis auf unregelmäßigen Puls, Zeitstempel, optionales Gewicht, Medikation inkl. Einnahmestatus, optionale Notizen sowie Kennung des Messgeräts.
+- **Optionale persönliche Angaben**: Name, Geburtsdatum, Geschlecht, Standardgewicht und Medikation (ausschließlich lokal genutzt für die ESC/ESH-Einordnung und optionale PDF-Arztberichte).
+- **Geräte- & App-Einstellungen**: Bluetooth-Adressen und -Namen bestätigter Messgeräte, Hintergrunddienst-Einstellungen, Erinnerungszeiten, Sprache und Farbschema.
+
+Hinweis: Abhängig von Ihren Android-Systemeinstellungen kann die reguläre Android-Datensicherung (`android:allowBackup="true"`) App-Daten in Ihr persönliches Geräte-Backup einbeziehen.
+
+## 3. Android Health Connect (optional)
+
+Die Synchronisation mit **Android Health Connect** ist vollständig freiwillig und in den Einstellungen einzeln schaltbar.
+
+- **Angeforderte Berechtigungen**:
+  - `WRITE_BLOOD_PRESSURE` – schreibt systolische und diastolische Blutdruckwerte
+  - `WRITE_HEART_RATE` – schreibt Pulswerte (Herzfrequenz)
+  - `WRITE_WEIGHT` – schreibt Gewichtswerte
+- BP Sync schreibt ausschließlich die von Ihnen aktivierten Datentypen und liest **keine** Gesundheitsdaten anderer Apps aus Health Connect aus.
+- Nachträgliche Änderungen an Zeit oder Gewicht aktualisieren den jeweiligen Eintrag in Health Connect; das Löschen einer Messung in BP Sync entfernt den zugehörigen Eintrag auch aus Health Connect.
+- Sie können die Synchronisation jederzeit in BP Sync deaktivieren oder Berechtigungen in den Android-Einstellungen von Health Connect widerrufen.
+
+## 4. Geräteberechtigungen
+
+BP Sync fordert nur Berechtigungen an, die unmittelbar für den Funktionsumfang benötigt werden:
+
+- **Bluetooth (`BLUETOOTH_SCAN` mit `neverForLocation`, `BLUETOOTH_CONNECT`)**: zum Suchen und Empfangen von Messwerten Ihres bestätigten Bluetooth-LE-Blutdruckmessgeräts. Auf Android 9–11 verlangt Android für Bluetooth-LE-Scans technisch die Berechtigung `ACCESS_FINE_LOCATION`; BP Sync erfasst, verarbeitet oder speichert **zu keinem Zeitpunkt** Ihren Standort.
+- **Hintergrunddienst & Gerätestart (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`)**: nur aktiv, wenn Sie den automatischen Hintergrunddienst oder tägliche Mess-Erinnerungen einschalten.
+- **Benachrichtigungen (`POST_NOTIFICATIONS`)**: ausschließlich für den Status des Hintergrunddienstes, Rückfragen bei neuen Bluetooth-Geräten, Sync-Hinweise und Ihre eingestellten Mess-Erinnerungen.
+
+## 5. Export & Teilen (PDF / CSV)
+
+PDF-Arztberichte und CSV-Dateien werden ausschließlich lokal auf dem Gerät erzeugt und nur dann gespeichert oder geteilt, wenn Sie dies ausdrücklich über den Android-Dateiauswahldialog bzw. das Teilen-Menü auslösen.
+
+## 6. Löschen von Daten
+
+Einzelne Messungen können jederzeit direkt in der App gelöscht werden. Durch Löschen der App-Daten in den Android-Systemeinstellungen oder Deinstallieren von BP Sync werden sämtliche lokal gespeicherten Daten vollständig entfernt.
+
+## 7. Kontakt
+
+BP Sync wird als Open-Source-Projekt von Steffen Sindzinski entwickelt. Bei Fragen zum Datenschutz oder zur App können Sie über das Quellcode-Repository Kontakt aufnehmen.
