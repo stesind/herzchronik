@@ -31,6 +31,15 @@
     <string name="menu_settings">Einstellungen</string>
     <string name="menu_csv_export">CSV-Export</string>
     <string name="menu_csv_import">CSV-Import</string>
+    <string name="menu_readme">README</string>
+    <string name="menu_license">Lizenz</string>
+
+    <!-- Document viewer -->
+    <string name="doc_readme_title">README</string>
+    <string name="doc_license_title">Lizenz (GPL-3.0)</string>
+    <string name="doc_license_header">GNU General Public License v3.0 or later</string>
+    <string name="doc_license_copyright">Copyright © 2026 Steffen Sindzinski</string>
+    <string name="doc_load_error">Dokument konnte nicht geladen werden.</string>
 
     <!-- Main screen -->
     <string name="main_device_title">Blutdruckmessgerät</string>
