@@ -65,4 +65,4 @@ This program is intended solely for personal record-keeping and an overview of y
 
 Copyright © 2026 Steffen Sindzinski
 
-This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – see [LICENSE](LICENSE) for details.
+This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – see [LICENSE](LICENSE) for details. Third-party Apache 2.0 library notices are listed in [NOTICE](NOTICE).

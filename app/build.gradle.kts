@@ -72,6 +72,7 @@ androidComponents {
                 rootProject.file("PRIVACY.md"),
                 rootProject.file("PRIVACY.de.md"),
                 rootProject.file("LICENSE"),
+                rootProject.file("NOTICE"),
             )
         }
         variant.sources.assets?.addGeneratedSourceDirectory(
