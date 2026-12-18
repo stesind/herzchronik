@@ -53,4 +53,4 @@ Einzelne Messungen können jederzeit direkt in der App gelöscht werden. Durch L
 
 ## 7. Kontakt
 
-BP Sync wird als Open-Source-Projekt von Steffen Sindzinski entwickelt. Bei Fragen zum Datenschutz oder zur App können Sie über das Quellcode-Repository Kontakt aufnehmen.
+BP Sync wird als Open-Source-Projekt von Steffen Sindzinski entwickelt. Bei Fragen zum Datenschutz oder zur App erreichen Sie den Entwickler per E-Mail unter **bpsync.app@gmail.com** oder über das Quellcode-Repository.

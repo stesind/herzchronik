@@ -112,7 +112,7 @@ private const val PREF_HIDE_DISCLAIMER = "hide_medical_disclaimer"
 private val dayHeaderFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val timeOnlyFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-private enum class AppScreen { MAIN, CHART, SETTINGS, README, PRIVACY, LICENSE }
+private enum class AppScreen { MAIN, CHART, SETTINGS, README, PRIVACY, IMPRINT, LICENSE }
 
 private val blePermissions: Array<String> =
     if (Build.VERSION.SDK_INT >= 31) {
@@ -315,6 +315,12 @@ fun MainScreen(
                 onBack = { screen = AppScreen.MAIN },
             )
         }
+        AppScreen.IMPRINT -> {
+            DocViewerScreen(
+                docType = DocType.IMPRINT,
+                onBack = { screen = AppScreen.MAIN },
+            )
+        }
         AppScreen.LICENSE -> {
             DocViewerScreen(
                 docType = DocType.LICENSE,
@@ -476,6 +482,13 @@ fun MainScreen(
                                         onClick = {
                                             showMenu = false
                                             screen = AppScreen.PRIVACY
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_imprint)) },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.IMPRINT
                                         },
                                     )
                                     DropdownMenuItem(

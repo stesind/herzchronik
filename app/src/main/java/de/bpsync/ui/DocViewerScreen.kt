@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import de.bpsync.R
 import de.bpsync.data.AppLocale
 
-enum class DocType { README, PRIVACY, LICENSE }
+enum class DocType { README, PRIVACY, IMPRINT, LICENSE }
 
 private sealed interface MarkdownBlock {
     data class Heading(val level: Int, val text: String) : MarkdownBlock
@@ -72,6 +72,7 @@ fun DocViewerScreen(
     val assetName = when (docType) {
         DocType.README -> if (isGerman) "README.de.md" else "README.md"
         DocType.PRIVACY -> if (isGerman) "PRIVACY.de.md" else "PRIVACY.md"
+        DocType.IMPRINT -> if (isGerman) "IMPRINT.de.md" else "IMPRINT.md"
         DocType.LICENSE -> if (showThirdParty) "NOTICE" else "LICENSE"
     }
     val rawContent = remember(assetName) {
@@ -83,6 +84,7 @@ fun DocViewerScreen(
     val title = when (docType) {
         DocType.README -> stringResource(R.string.doc_readme_title)
         DocType.PRIVACY -> stringResource(R.string.doc_privacy_title)
+        DocType.IMPRINT -> stringResource(R.string.doc_imprint_title)
         DocType.LICENSE -> stringResource(R.string.doc_license_title)
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -121,7 +123,7 @@ fun DocViewerScreen(
 
         SelectionContainer {
             when (docType) {
-                DocType.README, DocType.PRIVACY -> {
+                DocType.README, DocType.PRIVACY, DocType.IMPRINT -> {
                     val blocks = remember(rawContent) { parseMarkdown(rawContent) }
                     val inlineCodeBg = MaterialTheme.colorScheme.surfaceContainerHighest
                     val linkColor = MaterialTheme.colorScheme.primary
@@ -296,9 +298,14 @@ private fun parseMarkdown(markdown: String): List<MarkdownBlock> {
         val trimmed = raw.trim()
         when {
             trimmed.isEmpty() -> i++
+            // HTML-Kommentare (z. B. optionale Platzhalter) beim Rendern ausblenden
+            trimmed.startsWith("<!--") -> {
+                while (i < lines.size && !lines[i].contains("-->")) i++
+                if (i < lines.size) i++
+            }
             // Sprach-Umschalter-Zeile aus dem GitHub-Dokument ausblenden (App wählt Sprache automatisch)
             trimmed.contains(" | ") &&
-                (trimmed.contains("README.") || trimmed.contains("PRIVACY.")) -> i++
+                (trimmed.contains("README.") || trimmed.contains("PRIVACY.") || trimmed.contains("IMPRINT.")) -> i++
             trimmed.startsWith("```") -> {
                 val codeLines = mutableListOf<String>()
                 i++
@@ -331,7 +338,7 @@ private fun parseMarkdown(markdown: String): List<MarkdownBlock> {
                 val paraLines = mutableListOf<String>()
                 while (i < lines.size) {
                     val t = lines[i].trim()
-                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("- ") || t.startsWith("```")) break
+                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("- ") || t.startsWith("```") || t.startsWith("<!--")) break
                     paraLines.add(t)
                     i++
                 }

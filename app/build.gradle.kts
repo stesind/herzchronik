@@ -71,6 +71,8 @@ androidComponents {
                 rootProject.file("README.de.md"),
                 rootProject.file("PRIVACY.md"),
                 rootProject.file("PRIVACY.de.md"),
+                rootProject.file("IMPRINT.md"),
+                rootProject.file("IMPRINT.de.md"),
                 rootProject.file("LICENSE"),
                 rootProject.file("NOTICE"),
             )

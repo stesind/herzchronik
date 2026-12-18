@@ -65,4 +65,4 @@ Dieses Programm dient ausschließlich der persönlichen Dokumentation und Übers
 
 Copyright © 2026 Steffen Sindzinski
 
-Dieses Projekt steht unter der **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – Details siehe [LICENSE](LICENSE). Hinweise zu genutzten Drittanbieter-Bibliotheken (Apache 2.0) finden sich in [NOTICE](NOTICE).
+Dieses Projekt steht unter der **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – Details siehe [LICENSE](LICENSE). Hinweise zu genutzten Drittanbieter-Bibliotheken (Apache 2.0) finden sich in [NOTICE](NOTICE). Kontakt & Impressum: [IMPRINT.de.md](IMPRINT.de.md).
