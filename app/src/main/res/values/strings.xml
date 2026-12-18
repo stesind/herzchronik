@@ -59,7 +59,7 @@
     <string name="main_hc_type_pulse">Pulse</string>
     <string name="main_hc_type_weight">Weight</string>
 
-    <string name="main_current_assessment">Latest assessment</string>
+    <string name="main_current_assessment">Latest measurement</string>
     <string name="main_pulse_inline"> · Pulse %1$d</string>
     <string name="main_pulse_bpm_inline"> · Pulse %1$d bpm</string>
     <string name="main_med_taken_short"> · Med. ✓</string>
