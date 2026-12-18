@@ -355,6 +355,14 @@ fun MainScreen(vm: MainViewModel) {
                                 )
                             }
                             Text(ble.status, style = MaterialTheme.typography.bodySmall)
+                            ble.batteryPercent?.let { pct ->
+                                val low = pct < 20
+                                Text(
+                                    "Akku Messgerät: $pct %" + if (low) " – Batterie bald wechseln" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (ble.clockStatus.isNotEmpty()) {
                                 Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
                             }
