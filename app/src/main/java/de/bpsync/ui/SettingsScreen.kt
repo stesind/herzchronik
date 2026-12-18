@@ -1,0 +1,241 @@
+package de.bpsync.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import de.bpsync.ble.BleUiState
+import de.bpsync.ble.FoundDevice
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    known: List<FoundDevice>,
+    ble: BleUiState,
+    autoEnabled: Boolean,
+    serviceEnabled: Boolean,
+    notificationsEnabled: Boolean,
+    clockSync: Boolean,
+    hcState: HcState,
+    writePulse: Boolean,
+    snackbar: SnackbarHostState,
+    onBack: () -> Unit,
+    onAutoEnabledChange: (Boolean) -> Unit,
+    onServiceEnabledChange: (Boolean) -> Unit,
+    onRequestNotifications: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onClockSyncChange: (Boolean) -> Unit,
+    onRemoveKnownDevice: (String) -> Unit,
+    onManualScan: () -> Unit,
+    onOpenHcPlayStore: () -> Unit,
+    onRequestHcPermissions: () -> Unit,
+    onWritePulseChange: (Boolean) -> Unit,
+    onSyncNow: () -> Unit,
+) {
+    var showInfo by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Einstellungen") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Zurück",
+                        )
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // ---------- Bluetooth & Hintergrunddienst ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Bluetooth & Hintergrunddienst", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = autoEnabled,
+                                onCheckedChange = onAutoEnabledChange,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Dauernd nach dem Gerät suchen (solange die App offen ist)")
+                        }
+                        Text(
+                            "Das Gerät muss nicht gekoppelt werden. Sobald eine Messung beendet ist, verbindet sich " +
+                                "die App mit einem bekannten Gerät und holt die Daten ab. Ein neues Blutdruckgerät " +
+                                "wird nie automatisch verbunden: Die App fragt zuerst, ob sie es hinzufügen soll, " +
+                                "und synchronisiert erst danach.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = serviceEnabled,
+                                onCheckedChange = onServiceEnabledChange,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Im Hintergrund auf das Gerät warten (Hintergrunddienst)")
+                        }
+                        Text(
+                            "Auch bei geschlossener App: Sobald ein bekanntes Gerät sendet, speichert die App die " +
+                                "neueste Messung und synchronisiert sie mit Health Connect. Dafür zeigt Android eine " +
+                                "dauerhafte Benachrichtigung. Ältere Messungen im Gerät liest der Modus „Historie“ in " +
+                                "der offenen App ein.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (serviceEnabled && !notificationsEnabled) {
+                            Text(
+                                "Benachrichtigungen sind deaktiviert – Android blendet die Hintergrunddienst- und " +
+                                    "Ergebnis-Benachrichtigungen daher aus.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = onRequestNotifications) {
+                                    Text("Benachrichtigungen erlauben")
+                                }
+                                TextButton(onClick = onOpenNotificationSettings) {
+                                    Text("Systemeinstellungen")
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = clockSync, onCheckedChange = onClockSyncChange)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Uhr des Geräts bei jeder Verbindung auf Handyzeit stellen")
+                        }
+                        if (ble.clockStatus.isNotEmpty()) {
+                            Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            // ---------- Bekannte Geräte ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Bekannte Geräte", style = MaterialTheme.typography.titleMedium)
+                        if (known.isEmpty()) {
+                            Text("Noch kein bekanntes Gerät.", style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            known.forEach { d ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(d.name ?: "Unbekannt", style = MaterialTheme.typography.titleSmall)
+                                        Text(d.address, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { onRemoveKnownDevice(d.address) }) { Text("Entfernen") }
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onManualScan) { Text("Gerät manuell auswählen") }
+                            if (ble.deviceInfo.isNotEmpty()) {
+                                TextButton(onClick = { showInfo = !showInfo }) {
+                                    Text(if (showInfo) "Geräteinfo verbergen" else "Geräteinfo anzeigen")
+                                }
+                            }
+                        }
+                        if (showInfo && ble.deviceInfo.isNotEmpty()) {
+                            Text(
+                                ble.deviceInfo,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ---------- Health Connect ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+                        when (hcState) {
+                            HcState.CHECKING -> Text("Prüfe …")
+                            HcState.UNAVAILABLE -> Text("Health Connect ist auf diesem Gerät nicht verfügbar.")
+                            HcState.UPDATE_REQUIRED -> {
+                                Text("Health Connect muss installiert bzw. aktualisiert werden.")
+                                Button(onClick = onOpenHcPlayStore) { Text("Im Play Store öffnen") }
+                            }
+                            HcState.NEEDS_PERMISSION -> {
+                                Text("Zugriff auf Blutdruck und Herzfrequenz ist noch nicht erteilt.")
+                                Button(onClick = onRequestHcPermissions) { Text("Berechtigungen erteilen") }
+                            }
+                            HcState.READY -> {
+                                Text("Verbunden. Neue Messungen werden automatisch geschrieben.")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(checked = writePulse, onCheckedChange = onWritePulseChange)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Puls als Herzfrequenz mitschreiben")
+                                }
+                                OutlinedButton(onClick = onSyncNow) { Text("Jetzt synchronisieren") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- Benachrichtigungen ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Benachrichtigungen", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (notificationsEnabled) "Benachrichtigungen sind aktiviert."
+                            else "Benachrichtigungen sind deaktiviert.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedButton(onClick = onOpenNotificationSettings) {
+                            Text("Android-Benachrichtigungseinstellungen")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
