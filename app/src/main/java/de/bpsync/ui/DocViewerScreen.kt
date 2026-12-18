@@ -3,6 +3,8 @@ package de.bpsync.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +21,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +58,7 @@ private sealed interface MarkdownBlock {
     data class Paragraph(val text: String) : MarkdownBlock
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DocViewerScreen(
     docType: DocType,
@@ -62,10 +68,11 @@ fun DocViewerScreen(
     val isGerman = remember(context) {
         AppLocale.activeLocale(context).language.equals("de", ignoreCase = true)
     }
+    var showThirdParty by remember(docType) { mutableStateOf(false) }
     val assetName = when (docType) {
         DocType.README -> if (isGerman) "README.de.md" else "README.md"
         DocType.PRIVACY -> if (isGerman) "PRIVACY.de.md" else "PRIVACY.md"
-        DocType.LICENSE -> "LICENSE"
+        DocType.LICENSE -> if (showThirdParty) "NOTICE" else "LICENSE"
     }
     val rawContent = remember(assetName) {
         runCatching {
@@ -220,29 +227,48 @@ fun DocViewerScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        item(key = "license_header") {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                ),
+                        item(key = "license_tabs") {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(
-                                        stringResource(R.string.doc_license_header),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        stringResource(R.string.doc_license_copyright),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
+                                FilterChip(
+                                    selected = !showThirdParty,
+                                    onClick = { showThirdParty = false },
+                                    label = { Text(stringResource(R.string.doc_license_tab_app)) },
+                                )
+                                FilterChip(
+                                    selected = showThirdParty,
+                                    onClick = { showThirdParty = true },
+                                    label = { Text(stringResource(R.string.doc_license_tab_third_party)) },
+                                )
+                            }
+                        }
+                        if (!showThirdParty) {
+                            item(key = "license_header") {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                    ),
+                                ) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(
+                                            stringResource(R.string.doc_license_header),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            stringResource(R.string.doc_license_copyright),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
                                 }
                             }
                         }
