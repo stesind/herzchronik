@@ -81,6 +81,8 @@ import java.util.Locale
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
 
+private enum class AppScreen { MAIN, CHART, SETTINGS }
+
 private val blePermissions: Array<String> =
     if (Build.VERSION.SDK_INT >= 31) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -107,7 +109,7 @@ fun MainScreen(vm: MainViewModel) {
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
     val userProfile by vm.userProfile.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var screen by remember { mutableStateOf(AppScreen.MAIN) }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -219,82 +221,98 @@ fun MainScreen(vm: MainViewModel) {
         )
     }
 
-    BackHandler(enabled = showSettings) {
-        showSettings = false
+    BackHandler(enabled = screen != AppScreen.MAIN) {
+        screen = AppScreen.MAIN
     }
 
-    if (showSettings) {
-        SettingsScreen(
-            userProfile = userProfile,
-            known = known,
-            ble = ble,
-            autoEnabled = autoEnabled,
-            serviceEnabled = serviceEnabled,
-            notificationsEnabled = notificationsEnabled,
-            clockSync = clockSync,
-            hcState = hcState,
-            writeBp = writeBp,
-            writePulse = writePulse,
-            writeWeight = writeWeight,
-            snackbar = snackbar,
-            onBack = { showSettings = false },
-            onBirthDateChange = { vm.setBirthDate(it) },
-            onGenderChange = { vm.setGender(it) },
-            onWeightChange = { vm.setWeightKg(it) },
-            onMedicationChange = { vm.setMedication(it) },
-            onAutoEnabledChange = { vm.setAutoEnabled(it) },
-            onServiceEnabledChange = { on ->
-                if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
-                else vm.setServiceEnabled(false)
-            },
-            onRequestNotifications = { requestNotificationsFromButton() },
-            onOpenNotificationSettings = { openNotificationSettings(context) },
-            onClockSyncChange = { vm.setClockSync(it) },
-            onRemoveKnownDevice = { vm.removeKnownDevice(it) },
-            onManualScan = { withBle { vm.startScan(); showScan = true } },
-            onOpenHcPlayStore = { openHcPlayStore() },
-            onRequestHcPermissions = { hcLauncher.launch(vm.hcPermissions) },
-            onWriteBpChange = { vm.setWriteBp(it) },
-            onWritePulseChange = { vm.setWritePulse(it) },
-            onWriteWeightChange = { vm.setWriteWeight(it) },
-            onSyncNow = { vm.syncNow() },
-        )
-    } else {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("BP Sync") },
-                    actions = {
-                        Box {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "Menü",
-                                )
+    when (screen) {
+        AppScreen.CHART -> {
+            ChartScreen(
+                measurements = measurements,
+                userProfile = userProfile,
+                onBack = { screen = AppScreen.MAIN },
+            )
+        }
+        AppScreen.SETTINGS -> {
+            SettingsScreen(
+                userProfile = userProfile,
+                known = known,
+                ble = ble,
+                autoEnabled = autoEnabled,
+                serviceEnabled = serviceEnabled,
+                notificationsEnabled = notificationsEnabled,
+                clockSync = clockSync,
+                hcState = hcState,
+                writeBp = writeBp,
+                writePulse = writePulse,
+                writeWeight = writeWeight,
+                snackbar = snackbar,
+                onBack = { screen = AppScreen.MAIN },
+                onBirthDateChange = { vm.setBirthDate(it) },
+                onGenderChange = { vm.setGender(it) },
+                onWeightChange = { vm.setWeightKg(it) },
+                onMedicationChange = { vm.setMedication(it) },
+                onAutoEnabledChange = { vm.setAutoEnabled(it) },
+                onServiceEnabledChange = { on ->
+                    if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
+                    else vm.setServiceEnabled(false)
+                },
+                onRequestNotifications = { requestNotificationsFromButton() },
+                onOpenNotificationSettings = { openNotificationSettings(context) },
+                onClockSyncChange = { vm.setClockSync(it) },
+                onRemoveKnownDevice = { vm.removeKnownDevice(it) },
+                onManualScan = { withBle { vm.startScan(); showScan = true } },
+                onOpenHcPlayStore = { openHcPlayStore() },
+                onRequestHcPermissions = { hcLauncher.launch(vm.hcPermissions) },
+                onWriteBpChange = { vm.setWriteBp(it) },
+                onWritePulseChange = { vm.setWritePulse(it) },
+                onWriteWeightChange = { vm.setWriteWeight(it) },
+                onSyncNow = { vm.syncNow() },
+            )
+        }
+        AppScreen.MAIN -> {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text("BP Sync") },
+                        actions = {
+                            Box {
+                                IconButton(onClick = { showMenu = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "Menü",
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showMenu,
+                                    onDismissRequest = { showMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Diagramm") },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.CHART
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Einstellungen") },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.SETTINGS
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("CSV-Export") },
+                                        onClick = {
+                                            showMenu = false
+                                            exportLauncher.launch("blutdruck_${LocalDate.now()}.csv")
+                                        },
+                                    )
+                                }
                             }
-                            DropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Einstellungen") },
-                                    onClick = {
-                                        showMenu = false
-                                        showSettings = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("CSV-Export") },
-                                    onClick = {
-                                        showMenu = false
-                                        exportLauncher.launch("blutdruck_${LocalDate.now()}.csv")
-                                    },
-                                )
-                            }
-                        }
-                    },
-                )
-            },
+                        },
+                    )
+                },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             LazyColumn(
@@ -571,6 +589,7 @@ fun MainScreen(vm: MainViewModel) {
             }
         }
     }
+        }
     }
 
     // ---------- Dialoge ----------
