@@ -1,6 +1,8 @@
 package de.bpsync.data
 
 import android.content.Context
+import androidx.annotation.StringRes
+import de.bpsync.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +20,11 @@ fun stepWeightTenths(current: Float?, deltaTenths: Int, fallback: Float? = null)
     return tenths.coerceIn(200, 3500) / 10f
 }
 
-enum class Gender(val key: String, val label: String) {
-    UNSPECIFIED("unspecified", "Keine Angabe"),
-    FEMALE("female", "Weiblich"),
-    MALE("male", "Männlich"),
-    DIVERSE("diverse", "Divers");
+enum class Gender(val key: String, val label: String, @StringRes val labelRes: Int) {
+    UNSPECIFIED("unspecified", "Keine Angabe", R.string.gender_unspecified),
+    FEMALE("female", "Weiblich", R.string.gender_female),
+    MALE("male", "Männlich", R.string.gender_male),
+    DIVERSE("diverse", "Divers", R.string.gender_diverse);
 
     companion object {
         fun fromKey(key: String?): Gender = entries.firstOrNull { it.key == key } ?: UNSPECIFIED

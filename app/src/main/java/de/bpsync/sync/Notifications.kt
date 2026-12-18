@@ -11,9 +11,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import de.bpsync.MainActivity
+import de.bpsync.R
 import de.bpsync.ble.FoundDevice
+import de.bpsync.data.AppLocale
 
-/** Benachrichtigungen: Hintergrunddienst, Rückfrage zu neuen Geräten, Ergebnis einer Synchronisation. */
+/** Benachrichtigungen: Hintergrunddienst, Rückfrage zu neuen Geräten, Ergebnis und Erinnerungen. */
 @SuppressLint("MissingPermission")
 object Notifications {
     private const val CH_SERVICE = "service"
@@ -35,25 +37,42 @@ object Notifications {
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
+        val ctx = AppLocale.wrap(context)
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CH_SERVICE, "Hintergrunddienst", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Dauerhafte Anzeige, solange BP Sync im Hintergrund auf das Messgerät wartet"
+            NotificationChannel(
+                CH_SERVICE,
+                ctx.getString(R.string.notif_ch_service_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = ctx.getString(R.string.notif_ch_service_desc)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_NEW_DEVICE, "Neue Geräte", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Rückfrage, ob ein neu gefundenes Blutdruckgerät hinzugefügt werden soll"
+            NotificationChannel(
+                CH_NEW_DEVICE,
+                ctx.getString(R.string.notif_ch_new_device_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = ctx.getString(R.string.notif_ch_new_device_desc)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_RESULT, "Messungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Ergebnis der automatischen Synchronisation"
+            NotificationChannel(
+                CH_RESULT,
+                ctx.getString(R.string.notif_ch_result_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = ctx.getString(R.string.notif_ch_result_desc)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_REMINDER, "Mess-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Tägliche Erinnerung an die Blutdruckmessung"
+            NotificationChannel(
+                CH_REMINDER,
+                ctx.getString(R.string.notif_ch_reminder_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = ctx.getString(R.string.notif_ch_reminder_desc)
             },
         )
     }
@@ -70,6 +89,7 @@ object Notifications {
     // ---------- Hintergrunddienst ----------
 
     fun serviceNotification(context: Context, text: String): Notification {
+        val ctx = AppLocale.wrap(context)
         val stop = PendingIntent.getService(
             context,
             1,
@@ -78,14 +98,14 @@ object Notifications {
         )
         return NotificationCompat.Builder(context, CH_SERVICE)
             .setSmallIcon(ICON)
-            .setContentTitle("BP Sync wartet auf das Blutdruckmessgerät")
+            .setContentTitle(ctx.getString(R.string.notif_service_title))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(context))
-            .addAction(0, "Beenden", stop)
+            .addAction(0, ctx.getString(R.string.common_stop), stop)
             .build()
     }
 
@@ -98,18 +118,19 @@ object Notifications {
     /** Zeigt die Rückfrage. Gibt false zurück, wenn Benachrichtigungen nicht erlaubt sind. */
     fun showNewDevice(context: Context, device: FoundDevice): Boolean {
         if (!canPost(context)) return false
+        val ctx = AppLocale.wrap(context)
         val label = device.name ?: device.address
-        val text = "$label als bekanntes Gerät hinzufügen und synchronisieren?"
+        val text = ctx.getString(R.string.notif_new_device_text, label)
         val notification = NotificationCompat.Builder(context, CH_NEW_DEVICE)
             .setSmallIcon(ICON)
-            .setContentTitle("Neues Blutdruckgerät gefunden")
+            .setContentTitle(ctx.getString(R.string.notif_new_device_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openApp(context))
-            .addAction(0, "Hinzufügen", decision(context, ACTION_ADD, device))
-            .addAction(0, "Ignorieren", decision(context, ACTION_IGNORE, device))
+            .addAction(0, ctx.getString(R.string.common_add), decision(context, ACTION_ADD, device))
+            .addAction(0, ctx.getString(R.string.common_ignore), decision(context, ACTION_IGNORE, device))
             .build()
         NotificationManagerCompat.from(context).notify(ID_NEW_DEVICE, notification)
         return true
@@ -134,9 +155,10 @@ object Notifications {
 
     fun showResult(context: Context, text: String) {
         if (!canPost(context)) return
+        val ctx = AppLocale.wrap(context)
         val notification = NotificationCompat.Builder(context, CH_RESULT)
             .setSmallIcon(ICON)
-            .setContentTitle("BP Sync")
+            .setContentTitle(ctx.getString(R.string.app_name))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
@@ -149,8 +171,11 @@ object Notifications {
 
     fun showReminder(context: Context, isMorning: Boolean) {
         if (!canPost(context)) return
-        val title = if (isMorning) "Morgen-Messung" else "Abend-Messung"
-        val text = "Zeit für deine Blutdruckmessung."
+        val ctx = AppLocale.wrap(context)
+        val title = ctx.getString(
+            if (isMorning) R.string.notif_reminder_morning_title else R.string.notif_reminder_evening_title,
+        )
+        val text = ctx.getString(R.string.notif_reminder_body)
         val notification = NotificationCompat.Builder(context, CH_REMINDER)
             .setSmallIcon(ICON)
             .setContentTitle(title)

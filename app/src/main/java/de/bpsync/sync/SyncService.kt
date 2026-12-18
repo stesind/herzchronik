@@ -6,6 +6,8 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import de.bpsync.BpApp
+import de.bpsync.R
+import de.bpsync.data.AppLocale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -44,7 +46,10 @@ class SyncService : Service() {
         } catch (e: Exception) {
             // z. B. fehlende Bluetooth-Berechtigung oder Start aus dem Hintergrund nicht erlaubt
             app.serviceEnabled = false
-            Notifications.showResult(this, "Hintergrunddienst konnte nicht starten: ${e.message}")
+            Notifications.showResult(
+                this,
+                AppLocale.wrap(this).getString(R.string.msg_service_start_failed, e.message.orEmpty()),
+            )
             stopSelf()
             return START_NOT_STICKY
         }

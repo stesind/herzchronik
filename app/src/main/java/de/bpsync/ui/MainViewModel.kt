@@ -10,6 +10,9 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.bpsync.BpApp
+import de.bpsync.R
+import de.bpsync.data.AppLanguage
+import de.bpsync.data.AppLocale
 import de.bpsync.data.CsvExporter
 import de.bpsync.data.CsvImporter
 import de.bpsync.data.Gender
@@ -82,6 +85,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val hcPermissions get() = hc.permissionsFor(_writeBp.value, _writePulse.value, _writeWeight.value)
 
+    private fun str(resId: Int, vararg args: Any): String =
+        AppLocale.wrap(bpApp).getString(resId, *args)
+
     init {
         viewModelScope.launch {
             coordinator.messages.collect { text -> if (coordinator.uiVisible) _message.value = text }
@@ -107,7 +113,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun selectDevice(address: String, name: String?) {
         bpApp.knownDevices.add(address, name)
         ble.stopScan()
-        _message.value = "${name ?: address} als bekanntes Gerät hinzugefügt"
+        _message.value = str(R.string.msg_device_added, name ?: address)
     }
 
     fun removeKnownDevice(address: String) {
@@ -118,11 +124,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun answerNewDevice(add: Boolean) {
         val device = pendingNewDevice.value ?: return
         bpApp.decideNewDevice(device.address, device.name, add)
-        _message.value = if (add) {
-            "${device.name ?: device.address} hinzugefügt. Die Messung wird synchronisiert, sobald das Gerät sendet."
-        } else {
-            "${device.name ?: device.address} wird ignoriert."
-        }
+        val label = device.name ?: device.address
+        _message.value = if (add) str(R.string.msg_device_added_wait, label) else str(R.string.msg_device_ignored, label)
     }
 
     fun startScan() = ble.startScan()
@@ -157,7 +160,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             ContextCompat.startForegroundService(ctx, Intent(ctx, SyncService::class.java))
         } catch (e: Exception) {
-            _message.value = "Hintergrunddienst konnte nicht starten: ${e.message}"
+            _message.value = str(R.string.msg_service_start_failed, e.message.orEmpty())
         }
     }
 
@@ -318,9 +321,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val label = "$systolic/$diastolic"
             _message.value = when (val outcome = syncUnsynced()) {
-                is SyncOutcome.Synced -> "Messung $label gespeichert und mit Health Connect synchronisiert"
-                is SyncOutcome.Failed -> "Messung $label gespeichert. ${outcome.message}"
-                else -> "Messung $label gespeichert"
+                is SyncOutcome.Synced -> str(R.string.msg_saved_and_synced, label, "")
+                is SyncOutcome.Failed -> str(R.string.msg_saved_hc_failed, label, outcome.message, "")
+                else -> str(R.string.msg_saved_only, label, "")
             }
         }
     }
@@ -331,7 +334,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { hc.delete(m.id) }
             }
             dao.delete(m)
-            _message.value = "Messung gelöscht"
+            _message.value = str(R.string.msg_measurement_deleted)
         }
     }
 
@@ -354,7 +357,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onHcPermissionResult() {
         viewModelScope.launch {
             if (refreshHcNow() == HcState.READY) syncNow() else {
-                _message.value = "Health-Connect-Berechtigungen wurden nicht erteilt"
+                _message.value = str(R.string.msg_hc_perms_denied)
             }
         }
     }
@@ -380,10 +383,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun syncNow() {
         viewModelScope.launch {
             when (val outcome = syncUnsynced()) {
-                is SyncOutcome.Synced -> _message.value = "${outcome.count} Messung(en) synchronisiert"
-                SyncOutcome.NothingToDo -> _message.value = "Alles bereits synchronisiert"
-                SyncOutcome.Disabled -> _message.value = "Health-Connect-Synchronisation ist deaktiviert"
-                SyncOutcome.NotReady -> _message.value = "Health Connect ist noch nicht eingerichtet"
+                is SyncOutcome.Synced -> _message.value = str(R.string.msg_hc_synced_count, outcome.count)
+                SyncOutcome.NothingToDo -> _message.value = str(R.string.msg_hc_already_synced)
+                SyncOutcome.Disabled -> _message.value = str(R.string.msg_hc_sync_disabled)
+                SyncOutcome.NotReady -> _message.value = str(R.string.msg_hc_not_ready)
                 is SyncOutcome.Failed -> _message.value = outcome.message
             }
         }
@@ -405,11 +408,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(csv.toByteArray(Charsets.UTF_8))
-                    } ?: error("Datei konnte nicht geöffnet werden")
+                    } ?: error(str(R.string.msg_file_open_failed))
                 }
-                _message.value = "CSV exportiert"
+                _message.value = str(R.string.msg_csv_exported)
             } catch (e: Exception) {
-                _message.value = "Export fehlgeschlagen: ${e.message}"
+                _message.value = str(R.string.msg_export_failed, e.message.orEmpty())
             }
         }
     }
@@ -420,11 +423,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val text = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use {
                         it.bufferedReader(Charsets.UTF_8).readText()
-                    } ?: error("Datei konnte nicht gelesen werden")
+                    } ?: error(str(R.string.msg_file_read_failed))
                 }
                 val parsed = CsvImporter.parse(text)
                 if (parsed.measurements.isEmpty()) {
-                    _message.value = "Keine gültigen Messungen in der CSV-Datei gefunden"
+                    _message.value = str(R.string.msg_csv_empty)
                     return@launch
                 }
                 val ids = dao.insertAll(parsed.measurements)
@@ -432,14 +435,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val duplicates = parsed.measurements.size - inserted
                 val syncOutcome = if (inserted > 0) syncUnsynced() else SyncOutcome.NothingToDo
                 val details = buildList {
-                    add("$inserted Messung(en) importiert")
-                    if (duplicates > 0) add("$duplicates bereits vorhanden")
-                    if (parsed.skippedRows > 0) add("${parsed.skippedRows} ungültig")
-                    if (syncOutcome is SyncOutcome.Synced) add("mit Health Connect synchronisiert")
+                    add(str(R.string.msg_csv_imported_count, inserted))
+                    if (duplicates > 0) add(str(R.string.msg_csv_duplicates_count, duplicates))
+                    if (parsed.skippedRows > 0) add(str(R.string.msg_csv_invalid_count, parsed.skippedRows))
+                    if (syncOutcome is SyncOutcome.Synced) add(str(R.string.msg_csv_synced_suffix))
                 }.joinToString(" · ")
                 _message.value = details
             } catch (e: Exception) {
-                _message.value = "CSV-Import fehlgeschlagen: ${e.message}"
+                _message.value = str(R.string.msg_csv_import_failed, e.message.orEmpty())
             }
         }
     }
@@ -458,18 +461,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val items = reportItems(days)
                 if (items.isEmpty()) {
-                    _message.value = "Keine Messungen im gewählten Zeitraum vorhanden"
+                    _message.value = str(R.string.msg_pdf_no_data_range)
                     return@launch
                 }
                 val profile = bpApp.userProfile.profile.value
                 withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                        PdfReportExporter.write(items, profile, out)
-                    } ?: error("Datei konnte nicht geöffnet werden")
+                        PdfReportExporter.write(bpApp, items, profile, out)
+                    } ?: error(str(R.string.msg_file_open_failed))
                 }
-                _message.value = "Arztbericht (PDF) gespeichert"
+                _message.value = str(R.string.msg_pdf_saved)
             } catch (e: Exception) {
-                _message.value = "PDF-Export fehlgeschlagen: ${e.message}"
+                _message.value = str(R.string.msg_pdf_export_failed, e.message.orEmpty())
             }
         }
     }
@@ -479,7 +482,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val items = reportItems(days)
                 if (items.isEmpty()) {
-                    _message.value = "Keine Messungen im gewählten Zeitraum vorhanden"
+                    _message.value = str(R.string.msg_pdf_no_data_range)
                     return@launch
                 }
                 val profile = bpApp.userProfile.profile.value
@@ -487,13 +490,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val uri = withContext(Dispatchers.IO) {
                     val dir = File(ctx.cacheDir, "reports").apply { mkdirs() }
                     val file = File(dir, "blutdruck_arztbericht_${LocalDate.now()}.pdf")
-                    file.outputStream().use { out -> PdfReportExporter.write(items, profile, out) }
+                    file.outputStream().use { out -> PdfReportExporter.write(ctx, items, profile, out) }
                     FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
                 }
                 onReady(uri)
             } catch (e: Exception) {
-                _message.value = "PDF-Erstellung fehlgeschlagen: ${e.message}"
+                _message.value = str(R.string.msg_pdf_create_failed, e.message.orEmpty())
             }
         }
+    }
+
+    fun onLanguageChanged(language: AppLanguage, activity: android.app.Activity?) {
+        AppLocale.set(bpApp, language, activity)
+        Notifications.ensureChannels(bpApp)
     }
 }

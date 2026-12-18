@@ -1,5 +1,6 @@
 package de.bpsync.data
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -8,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import de.bpsync.R
 import java.io.OutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -106,7 +108,7 @@ data class ReportStats(
 
 /**
  * Erzeugt einen druckfertigen A4-Arztbericht als PDF (Patientendaten, Kennwerte,
- * Verlaufsdiagramm und mehrseitige Messwert-Tabelle).
+ * Verlaufsdiagramm und mehrseitige Messwert-Tabelle) in der aktiven App-Sprache.
  */
 object PdfReportExporter {
 
@@ -130,11 +132,14 @@ object PdfReportExporter {
     private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
 
     fun write(
+        context: Context,
         measurements: List<Measurement>,
         profile: UserProfile,
         out: OutputStream,
         zone: ZoneId = ZoneId.systemDefault(),
     ) {
+        val ctx = AppLocale.wrap(context)
+        val locale = AppLocale.activeLocale(ctx)
         val sorted = measurements.sortedBy { it.measuredAt }
         val stats = ReportStats.compute(sorted, profile, zone) ?: return
         val avgAssessment = BloodPressureClassifier.assess(stats.avgSys, stats.avgDia, profile)
@@ -147,13 +152,11 @@ object PdfReportExporter {
             var canvas = page.canvas
             var y = MARGIN
 
-            // ---------- Kopfzeile (Seite 1) ----------
-            y = drawHeader(canvas, sorted, zone, y)
-            y = drawProfileBox(canvas, profile, y)
-            y = drawStatsBox(canvas, stats, avgAssessment, y)
-            y = drawChart(canvas, sorted, zone, y)
+            y = drawHeader(ctx, canvas, sorted, zone, y)
+            y = drawProfileBox(ctx, locale, canvas, profile, y)
+            y = drawStatsBox(ctx, locale, canvas, stats, avgAssessment, y)
+            y = drawChart(ctx, canvas, sorted, zone, y)
 
-            // ---------- Messwert-Tabelle ----------
             y += 6f
             val rowsPerFollowPage = ((MAX_Y - (MARGIN + TABLE_HEADER_H)) / rowH).toInt().coerceAtLeast(1)
             val rowsOnFirstPage = if (y + TABLE_HEADER_H + rowH > MAX_Y) 0 else ((MAX_Y - (y + TABLE_HEADER_H)) / rowH).toInt()
@@ -161,14 +164,14 @@ object PdfReportExporter {
             val totalPages = 1 + if (remainingAfterFirst == 0) 0 else (remainingAfterFirst + rowsPerFollowPage - 1) / rowsPerFollowPage
 
             if (rowsOnFirstPage == 0) {
-                drawFooter(canvas, pageNum, totalPages)
+                drawFooter(ctx, canvas, pageNum, totalPages)
                 doc.finishPage(page)
                 pageNum++
                 page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNum).create())
                 canvas = page.canvas
                 y = MARGIN
             }
-            y = drawTableHeader(canvas, y)
+            y = drawTableHeader(ctx, canvas, y)
 
             val cellPaint = paint(8.5f, color = Color.rgb(30, 30, 30))
             val catPaint = paint(8.5f, bold = true)
@@ -180,13 +183,13 @@ object PdfReportExporter {
 
             sorted.forEachIndexed { idx, m ->
                 if (y + rowH > MAX_Y) {
-                    drawFooter(canvas, pageNum, totalPages)
+                    drawFooter(ctx, canvas, pageNum, totalPages)
                     doc.finishPage(page)
                     pageNum++
                     page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNum).create())
                     canvas = page.canvas
                     y = MARGIN
-                    y = drawTableHeader(canvas, y)
+                    y = drawTableHeader(ctx, canvas, y)
                 }
 
                 if (idx % 2 == 1) {
@@ -199,12 +202,12 @@ object PdfReportExporter {
                 canvas.drawText("${m.systolic}/${m.diastolic}", COL_BP, baseline, cellPaint)
                 val pulseStr = m.pulse?.let { "$it" + if (m.irregularPulse) "*" else "" } ?: "–"
                 canvas.drawText(pulseStr, COL_PULSE, baseline, cellPaint)
-                val weightStr = m.weightKg?.let { String.format(Locale.GERMANY, "%.1f kg", it) } ?: "–"
+                val weightStr = m.weightKg?.let { String.format(locale, "%.1f kg", it) } ?: "–"
                 canvas.drawText(weightStr, COL_WEIGHT, baseline, cellPaint)
 
                 val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, profile)
                 catPaint.color = assessment.category.colorHex.toInt()
-                canvas.drawText(assessment.category.shortLabel, COL_CAT, baseline, catPaint)
+                canvas.drawText(ctx.getString(assessment.category.shortLabelRes), COL_CAT, baseline, catPaint)
 
                 val medPart = when {
                     m.medication != null -> (if (m.medicationTaken) "✓ " else "✗ ") + m.medication
@@ -219,7 +222,7 @@ object PdfReportExporter {
                 canvas.drawLine(MARGIN, y, MARGIN + CONTENT_W, y, linePaint)
             }
 
-            drawFooter(canvas, pageNum, totalPages)
+            drawFooter(ctx, canvas, pageNum, totalPages)
             doc.finishPage(page)
             doc.writeTo(out)
         } finally {
@@ -227,18 +230,18 @@ object PdfReportExporter {
         }
     }
 
-    private fun drawHeader(canvas: Canvas, sorted: List<Measurement>, zone: ZoneId, startY: Float): Float {
+    private fun drawHeader(ctx: Context, canvas: Canvas, sorted: List<Measurement>, zone: ZoneId, startY: Float): Float {
         var y = startY
         val titlePaint = paint(18f, bold = true, color = Color.rgb(20, 30, 48))
         val subPaint = paint(9.5f, color = Color.rgb(90, 98, 110))
-        canvas.drawText("Blutdruck-Arztbericht", MARGIN, y + 14f, titlePaint)
+        canvas.drawText(ctx.getString(R.string.pdf_title), MARGIN, y + 14f, titlePaint)
         y += 22f
 
         val from = Instant.ofEpochMilli(sorted.first().measuredAt).atZone(zone).format(dateFmt)
         val to = Instant.ofEpochMilli(sorted.last().measuredAt).atZone(zone).format(dateFmt)
         val created = LocalDateTime.now().format(dateTimeFmt)
         canvas.drawText(
-            "Zeitraum: $from – $to (${sorted.size} Messungen)   ·   Erstellt am $created",
+            ctx.getString(R.string.pdf_subtitle, from, to, sorted.size, created),
             MARGIN,
             y + 9f,
             subPaint,
@@ -253,15 +256,16 @@ object PdfReportExporter {
         return y + 10f
     }
 
-    private fun drawProfileBox(canvas: Canvas, profile: UserProfile, startY: Float): Float {
+    private fun drawProfileBox(ctx: Context, locale: Locale, canvas: Canvas, profile: UserProfile, startY: Float): Float {
         val age = profile.ageYears()
         val nameStr = profile.name.trim()
         val birthStr = profile.birthDate?.let { d ->
-            d.format(dateFmt) + if (age != null) " ($age J.)" else ""
+            d.format(dateFmt) + if (age != null) ctx.getString(R.string.pdf_patient_age_suffix, age) else ""
         } ?: "–"
-        val genderStr = if (profile.gender == Gender.UNSPECIFIED) "–" else profile.gender.label
-        val weightStr = profile.weightKg?.let { String.format(Locale.GERMANY, "%.1f kg", it) } ?: "–"
-        val medStr = profile.medication.trim().ifEmpty { "Keine angegeben" }
+        val genderStr = if (profile.gender == Gender.UNSPECIFIED) "–" else ctx.getString(profile.gender.labelRes)
+        val weightStr = profile.weightKg?.let { String.format(locale, "%.1f kg", it) } ?: "–"
+        val medStr = profile.medication.trim().ifEmpty { ctx.getString(R.string.pdf_patient_med_none) }
+        val targetStr = BloodPressureClassifier.localizedTargetSummary(ctx, profile)
 
         val boxH = 54f
         drawBox(canvas, startY, boxH)
@@ -269,16 +273,17 @@ object PdfReportExporter {
         val body = paint(9f, color = Color.rgb(40, 40, 40))
         val muted = paint(8.2f, color = Color.rgb(85, 92, 102))
 
-        val titleLine = if (nameStr.isNotEmpty()) "Patientendaten – $nameStr" else "Patientendaten"
+        val titleLine = if (nameStr.isNotEmpty()) ctx.getString(R.string.pdf_patient_header_named, nameStr)
+        else ctx.getString(R.string.pdf_patient_header)
         canvas.drawText(ellipsize(titleLine, head, CONTENT_W - 20f), MARGIN + 10f, startY + 14f, head)
         canvas.drawText(
-            "Geburtsdatum: $birthStr   ·   Geschlecht: $genderStr   ·   Gewicht: $weightStr",
+            ctx.getString(R.string.pdf_patient_line, birthStr, genderStr, weightStr),
             MARGIN + 10f,
             startY + 28f,
             body,
         )
         canvas.drawText(
-            ellipsize("Medikation: $medStr   ·   ${BloodPressureClassifier.targetSummary(profile)}", muted, CONTENT_W - 20f),
+            ellipsize(ctx.getString(R.string.pdf_patient_med_line, medStr, targetStr), muted, CONTENT_W - 20f),
             MARGIN + 10f,
             startY + 43f,
             muted,
@@ -287,6 +292,8 @@ object PdfReportExporter {
     }
 
     private fun drawStatsBox(
+        ctx: Context,
+        locale: Locale,
         canvas: Canvas,
         stats: ReportStats,
         avgAssessment: BpAssessment,
@@ -299,24 +306,20 @@ object PdfReportExporter {
         val body = paint(8.8f, color = Color.rgb(45, 45, 45))
         val catPaint = paint(9.5f, bold = true, color = avgAssessment.category.colorHex.toInt())
 
-        canvas.drawText("Zusammenfassung", MARGIN + 10f, startY + 14f, head)
+        canvas.drawText(ctx.getString(R.string.pdf_summary_header), MARGIN + 10f, startY + 14f, head)
+        val avgBpText = ctx.getString(R.string.pdf_summary_avg_bp, stats.avgSys, stats.avgDia)
+        canvas.drawText(avgBpText, MARGIN + 10f, startY + 29f, valPaint)
         canvas.drawText(
-            "Ø Blutdruck: ${stats.avgSys}/${stats.avgDia} mmHg",
-            MARGIN + 10f,
-            startY + 29f,
-            valPaint,
-        )
-        canvas.drawText(
-            "(${avgAssessment.category.label})",
-            MARGIN + 162f,
+            "(${ctx.getString(avgAssessment.category.labelRes)})",
+            MARGIN + 18f + valPaint.measureText(avgBpText),
             startY + 29f,
             catPaint,
         )
 
         val timeSplit = buildList {
-            stats.morning?.let { add("Morgens: ${it.avgSys}/${it.avgDia} (${it.count}×)") }
-            stats.evening?.let { add("Abends: ${it.avgSys}/${it.avgDia} (${it.count}×)") }
-            stats.last7Days?.let { add("7-Tage-Ø: ${it.avgSys}/${it.avgDia}") }
+            stats.morning?.let { add(ctx.getString(R.string.pdf_summary_morning, it.avgSys, it.avgDia, it.count)) }
+            stats.evening?.let { add(ctx.getString(R.string.pdf_summary_evening, it.avgSys, it.avgDia, it.count)) }
+            stats.last7Days?.let { add(ctx.getString(R.string.pdf_summary_7d, it.avgSys, it.avgDia)) }
         }.joinToString("   ·   ")
         canvas.drawText(
             ellipsize(timeSplit.ifEmpty { "–" }, body, CONTENT_W - 20f),
@@ -325,12 +328,18 @@ object PdfReportExporter {
             body,
         )
 
-        val pulsePart = stats.avgPulse?.let { "Ø Puls: $it bpm (${stats.minPulse}–${stats.maxPulse})" } ?: "Puls: –"
+        val pulsePart = stats.avgPulse?.let {
+            ctx.getString(R.string.pdf_summary_pulse, it, stats.minPulse ?: it, stats.maxPulse ?: it)
+        } ?: ctx.getString(R.string.pdf_summary_pulse_none)
         val weightPart = stats.avgWeight?.let {
-            "   ·   Ø Gewicht: ${String.format(Locale.GERMANY, "%.1f kg", it)}"
+            ctx.getString(R.string.pdf_summary_weight, String.format(locale, "%.1f kg", it))
         } ?: ""
         canvas.drawText(
-            ellipsize("Sys: ${stats.minSys}–${stats.maxSys} · Dia: ${stats.minDia}–${stats.maxDia} mmHg   ·   $pulsePart$weightPart", body, CONTENT_W - 20f),
+            ellipsize(
+                ctx.getString(R.string.pdf_summary_ranges, stats.minSys, stats.maxSys, stats.minDia, stats.maxDia, pulsePart, weightPart),
+                body,
+                CONTENT_W - 20f,
+            ),
             MARGIN + 10f,
             startY + 59f,
             body,
@@ -338,14 +347,14 @@ object PdfReportExporter {
 
         val dist = BpCategory.entries.mapNotNull { cat ->
             val n = stats.categoryCounts[cat] ?: 0
-            if (n > 0) "${cat.shortLabel}: $n" else null
+            if (n > 0) "${ctx.getString(cat.shortLabelRes)}: $n" else null
         }.joinToString(" · ")
         val extras = buildList {
             if (stats.medicationRecordedCount > 0) {
-                add("Med. eingenommen: ${stats.medicationTakenCount}/${stats.medicationRecordedCount}")
+                add(ctx.getString(R.string.pdf_summary_med_taken, stats.medicationTakenCount, stats.medicationRecordedCount))
             }
             if (stats.irregularPulseCount > 0) {
-                add("Unregelm. Puls: ${stats.irregularPulseCount}")
+                add(ctx.getString(R.string.pdf_summary_irregular, stats.irregularPulseCount))
             }
         }.joinToString(" · ")
         val fourthLine = if (extras.isNotEmpty()) "$dist   |   $extras" else dist
@@ -355,6 +364,7 @@ object PdfReportExporter {
     }
 
     private fun drawChart(
+        ctx: Context,
         canvas: Canvas,
         items: List<Measurement>,
         zone: ZoneId,
@@ -364,15 +374,14 @@ object PdfReportExporter {
         drawBox(canvas, startY, boxH)
         val head = paint(9.5f, bold = true, color = Color.rgb(30, 45, 70))
         val legend = paint(8f, color = Color.rgb(60, 60, 60))
-        canvas.drawText("Blutdruck- und Pulsverlauf", MARGIN + 10f, startY + 14f, head)
+        canvas.drawText(ctx.getString(R.string.pdf_chart_header), MARGIN + 10f, startY + 14f, head)
 
-        // Legende rechts oben
         val sysColor = Color.rgb(211, 47, 47)
         val diaColor = Color.rgb(25, 118, 210)
         val pulseColor = Color.rgb(123, 31, 162)
-        drawLegendDot(canvas, MARGIN + CONTENT_W - 190f, startY + 11f, sysColor, "Systolisch", legend)
-        drawLegendDot(canvas, MARGIN + CONTENT_W - 122f, startY + 11f, diaColor, "Diastolisch", legend)
-        drawLegendDot(canvas, MARGIN + CONTENT_W - 50f, startY + 11f, pulseColor, "Puls", legend)
+        drawLegendDot(canvas, MARGIN + CONTENT_W - 190f, startY + 11f, sysColor, ctx.getString(R.string.chart_legend_sys), legend)
+        drawLegendDot(canvas, MARGIN + CONTENT_W - 122f, startY + 11f, diaColor, ctx.getString(R.string.chart_legend_dia), legend)
+        drawLegendDot(canvas, MARGIN + CONTENT_W - 50f, startY + 11f, pulseColor, ctx.getString(R.string.chart_legend_pulse), legend)
 
         val left = MARGIN + 36f
         val right = MARGIN + CONTENT_W - 12f
@@ -409,7 +418,6 @@ object PdfReportExporter {
             canvas.drawText(v.toString(), MARGIN + 10f, y + 2.5f, axisText)
         }
 
-        // Gestrichelte Richtlinien (120 optimal, 140/90 erhöht)
         val guideGood = Paint().apply {
             color = Color.argb(120, 46, 125, 50)
             strokeWidth = 0.9f
@@ -471,29 +479,24 @@ object PdfReportExporter {
         return startY + boxH + 10f
     }
 
-    private fun drawTableHeader(canvas: Canvas, startY: Float): Float {
+    private fun drawTableHeader(ctx: Context, canvas: Canvas, startY: Float): Float {
         val bg = Paint().apply { color = Color.rgb(232, 238, 247) }
         canvas.drawRect(MARGIN, startY, MARGIN + CONTENT_W, startY + TABLE_HEADER_H, bg)
         val p = paint(8.5f, bold = true, color = Color.rgb(30, 45, 70))
         val baseline = startY + 13.5f
-        canvas.drawText("Datum & Uhrzeit", COL_DATE, baseline, p)
-        canvas.drawText("mmHg", COL_BP, baseline, p)
-        canvas.drawText("Puls", COL_PULSE, baseline, p)
-        canvas.drawText("Gewicht", COL_WEIGHT, baseline, p)
-        canvas.drawText("Bereich", COL_CAT, baseline, p)
-        canvas.drawText("Medikation / Notiz", COL_MED, baseline, p)
+        canvas.drawText(ctx.getString(R.string.pdf_col_datetime), COL_DATE, baseline, p)
+        canvas.drawText(ctx.getString(R.string.pdf_col_bp), COL_BP, baseline, p)
+        canvas.drawText(ctx.getString(R.string.pdf_col_pulse), COL_PULSE, baseline, p)
+        canvas.drawText(ctx.getString(R.string.pdf_col_weight), COL_WEIGHT, baseline, p)
+        canvas.drawText(ctx.getString(R.string.pdf_col_category), COL_CAT, baseline, p)
+        canvas.drawText(ctx.getString(R.string.pdf_col_med_note), COL_MED, baseline, p)
         return startY + TABLE_HEADER_H
     }
 
-    private fun drawFooter(canvas: Canvas, page: Int, totalPages: Int) {
+    private fun drawFooter(ctx: Context, canvas: Canvas, page: Int, totalPages: Int) {
         val p = paint(7.8f, color = Color.rgb(120, 126, 134))
-        canvas.drawText(
-            "BP Sync · Einordnung nach ESC/ESH-Leitlinie · * = unregelmäßiger Puls · ✓/✗ = Medikament eingenommen",
-            MARGIN,
-            FOOTER_Y,
-            p,
-        )
-        val pageLabel = "Seite $page / $totalPages"
+        canvas.drawText(ctx.getString(R.string.pdf_footer), MARGIN, FOOTER_Y, p)
+        val pageLabel = ctx.getString(R.string.pdf_page_number, page, totalPages)
         val w = p.measureText(pageLabel)
         canvas.drawText(pageLabel, MARGIN + CONTENT_W - w, FOOTER_Y, p)
     }
