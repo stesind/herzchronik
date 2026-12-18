@@ -9,13 +9,12 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.bpsync.BpApp
-import de.bpsync.ble.RawMeasurement
 import de.bpsync.data.CsvExporter
 import de.bpsync.data.Measurement
 import de.bpsync.sync.Notifications
+import de.bpsync.sync.PendingItem
 import de.bpsync.sync.SyncOutcome
 import de.bpsync.sync.SyncService
-import de.bpsync.sync.toEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,18 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.ZoneId
 
-enum class ImportMode { CURRENT, HISTORY }
 enum class HcState { CHECKING, UNAVAILABLE, UPDATE_REQUIRED, NEEDS_PERMISSION, READY }
-
-/** Ein vom Gerät empfangener, noch nicht gespeicherter Historien-Eintrag mit editierbarer Zeit. */
-data class PendingItem(
-    val key: Long,
-    val raw: RawMeasurement,
-    val measuredAt: Long,
-    val selected: Boolean = true,
-)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -45,7 +34,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val hc = bpApp.hc
     private val coordinator = bpApp.coordinator
     private val prefs = app.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
-    private val zone: ZoneId get() = ZoneId.systemDefault()
 
     val measurements: StateFlow<List<Measurement>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -57,11 +45,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Neu gefundenes Blutdruckgerät, über das noch entschieden werden muss (Dialog in der App). */
     val pendingNewDevice = bpApp.pendingNewDevice
 
-    private val _mode = MutableStateFlow(ImportMode.CURRENT)
-    val mode = _mode.asStateFlow()
-
-    private val _pending = MutableStateFlow<List<PendingItem>>(emptyList())
-    val pending = _pending.asStateFlow()
+    /** Ältere Messungen vom Gerät, die in der Tabelle geprüft und übernommen werden können. */
+    val pending: StateFlow<List<PendingItem>> = coordinator.pendingOlder
 
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
@@ -74,19 +59,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val hcPermissions get() = hc.permissions
 
-    private var keyCounter = 0L
-
     init {
-        // Im Modus "Historie" übernimmt die offene App den Stapel selbst (Zeiten prüfen und anpassen);
-        // sonst speichert der Koordinator die neueste Messung als "aktuelle Messung".
-        coordinator.historyHandler = { batch ->
-            if (_mode.value == ImportMode.HISTORY && coordinator.uiVisible) {
-                stageHistory(batch)
-                true
-            } else {
-                false
-            }
-        }
         viewModelScope.launch {
             coordinator.messages.collect { text -> if (coordinator.uiVisible) _message.value = text }
         }
@@ -94,9 +67,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshHc()
     }
 
-    // ---------- Geräte / Modus ----------
-
-    fun setMode(m: ImportMode) { _mode.value = m }
+    // ---------- Geräte ----------
 
     /** Manuelle Auswahl in der Geräteliste zählt als Bestätigung. */
     fun selectDevice(address: String, name: String?) {
@@ -197,79 +168,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun showMessage(text: String) { _message.value = text }
     fun consumeMessage() { _message.value = null }
 
-    override fun onCleared() {
-        coordinator.historyHandler = null
-        super.onCleared()
-    }
+    // ---------- Ältere Messungen (Tabelle) ----------
 
-    // ---------- Import (Historie) ----------
+    fun setPendingTime(key: Long, newMillis: Long, shiftOthers: Boolean) =
+        coordinator.setPendingTime(key, newMillis, shiftOthers)
 
-    /** Historie: Einträge landen zur Kontrolle (und Zeitkorrektur) in der Importliste. */
-    private suspend fun stageHistory(batch: List<RawMeasurement>) {
-        val knownPending = _pending.value.mapNotNull { it.raw.fingerprint() }.toSet()
-        val fresh = batch.filter { raw ->
-            val fp = raw.fingerprint()
-            fp == null || (fp !in knownPending && dao.countByFingerprint(fp) == 0)
-        }
-        if (fresh.isEmpty()) {
-            _message.value = "Keine neuen Messungen im Gerät gefunden."
-            return
-        }
-        val now = System.currentTimeMillis()
-        val items = fresh.map { raw ->
-            PendingItem(
-                key = keyCounter++,
-                raw = raw,
-                measuredAt = raw.deviceTime?.atZone(zone)?.toInstant()?.toEpochMilli() ?: now,
-            )
-        }
-        _pending.value = (_pending.value + items).sortedBy { it.measuredAt }
-        _message.value = "${items.size} Messung(en) empfangen – Zeiten prüfen und importieren."
-    }
+    fun shiftAllPending(deltaMillis: Long) = coordinator.shiftAllPending(deltaMillis)
 
-    fun setPendingTime(key: Long, newMillis: Long, shiftOthers: Boolean) {
-        val old = _pending.value.firstOrNull { it.key == key } ?: return
-        val delta = newMillis - old.measuredAt
-        _pending.value = _pending.value.map {
-            when {
-                it.key == key -> it.copy(measuredAt = newMillis)
-                shiftOthers -> it.copy(measuredAt = it.measuredAt + delta)
-                else -> it
-            }
-        }.sortedBy { it.measuredAt }
-    }
+    fun setAllPendingToNow() = coordinator.setAllPendingToNow()
 
-    fun shiftAllPending(deltaMillis: Long) {
-        _pending.value = _pending.value.map { it.copy(measuredAt = it.measuredAt + deltaMillis) }
-            .sortedBy { it.measuredAt }
-    }
+    fun togglePending(key: Long) = coordinator.togglePending(key)
 
-    fun setAllPendingToNow() {
-        val now = System.currentTimeMillis()
-        _pending.value = _pending.value.map { it.copy(measuredAt = now) }
-    }
+    fun toggleAllPending(selected: Boolean) = coordinator.toggleAllPending(selected)
 
-    fun togglePending(key: Long) {
-        _pending.value = _pending.value.map { if (it.key == key) it.copy(selected = !it.selected) else it }
-    }
-
-    fun discardPending() { _pending.value = emptyList() }
+    fun discardPending() = coordinator.discardPending()
 
     fun commitPending() {
-        val items = _pending.value.filter { it.selected }
-        if (items.isEmpty()) {
-            _message.value = "Keine Messung ausgewählt"
-            return
-        }
         viewModelScope.launch {
-            val ids = dao.insertAll(items.map { it.raw.toEntity(it.measuredAt, "historie") })
-            val inserted = ids.count { it != -1L }
-            _pending.value = emptyList()
-            _message.value = when (val outcome = syncUnsynced()) {
-                is SyncOutcome.Synced -> "$inserted Messung(en) importiert und mit Health Connect synchronisiert"
-                is SyncOutcome.Failed -> "$inserted Messung(en) importiert. ${outcome.message}"
-                else -> "$inserted Messung(en) importiert"
-            }
+            _message.value = coordinator.commitPending()
+            refreshHcNow()
         }
     }
 

@@ -88,7 +88,10 @@ class BpBleManager(private val context: Context) {
         private const val NEW_DEVICE_REPEAT_MS = 10 * 60_000L
     }
 
-    private val _state = MutableStateFlow(BleUiState())
+    private val prefs = context.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(
+        BleUiState(deviceInfo = prefs.getString("last_device_info", "").orEmpty()),
+    )
     val state: StateFlow<BleUiState> = _state.asStateFlow()
 
     private val _measurements = MutableSharedFlow<RawMeasurement>(extraBufferCapacity = 64)
@@ -515,7 +518,9 @@ class BpBleManager(private val context: Context) {
                 val service = g.getService(BP_SERVICE)
                 val measurement = service?.getCharacteristic(BP_MEASUREMENT)
                 val clock = findClockTarget(g)
-                _state.update { it.copy(deviceInfo = describeServices(g, clock)) }
+                val info = describeServices(g, clock)
+                prefs.edit().putString("last_device_info", info).apply()
+                _state.update { it.copy(deviceInfo = info) }
                 if (service == null || measurement == null) {
                     val list = g.services.joinToString(", ") { it.uuid.toString().substring(0, 8) }
                     endSession(
