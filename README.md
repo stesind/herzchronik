@@ -1,4 +1,4 @@
-# CorDiary
+# HerzChronik
 
 **English** | [Deutsch](README.de.md)
 
@@ -34,7 +34,7 @@ Android app (Kotlin, Jetpack Compose) for automatically importing blood pressure
 
 ## Privacy
 
-All measurements and settings are stored strictly locally on the device (`cordiary.db` in Room/SQLite and `SharedPreferences`) and optionally written to **Android Health Connect**. No account, no cloud, and no tracking – see [PRIVACY.md](PRIVACY.md) for details.
+All measurements and settings are stored strictly locally on the device (`herzchronik.db` in Room/SQLite and `SharedPreferences`) and optionally written to **Android Health Connect**. No account, no cloud, and no tracking – see [PRIVACY.md](PRIVACY.md) for details.
 
 ## Build & Test
 

@@ -36,11 +36,11 @@ abstract class SyncDocsAssetsTask : DefaultTask() {
 }
 
 android {
-    namespace = "de.cordiary"
+    namespace = "de.herzchronik"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "de.cordiary"
+        applicationId = "de.herzchronik"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

@@ -1,16 +1,16 @@
-# Impressum – CorDiary
+# Impressum – HerzChronik
 
 [English](IMPRINT.md) | **Deutsch**
 
 ## Angaben zum Projekt
 
-**CorDiary** ist ein privates, kostenloses und werbefreies Open-Source-Projekt.
+**HerzChronik** ist ein privates, kostenloses und werbefreies Open-Source-Projekt.
 
 - **Verantwortlich:** Steffen Sindzinski
 <!-- Optional: Bei Bedarf hier später eine ladungsfähige Anschrift / c/o-Adresse ergänzen, z. B.:
 - **Anschrift:** c/o Beispiel-Service, Musterstraße 1, 12345 Musterstadt, Deutschland
 -->
-- **E-Mail:** bpsync.app@gmail.com
+- **E-Mail:** herzchronik.app@gmail.com
 
 ## Urheberrecht & Lizenz
 
@@ -20,4 +20,4 @@ Der Quellcode dieser App steht unter der **GNU General Public License v3.0 oder 
 
 ## Hinweis zur Haftung & Medizinischer Ausschluss
 
-Diese Software wird als Open-Source-Projekt ohne Gewährleistung bereitgestellt (Details siehe [LICENSE](LICENSE)). CorDiary stellt keinerlei medizinische Beratung, Diagnose oder Behandlung dar; bei gesundheitlichen Fragen, Unklarheiten oder Symptomen wenden Sie sich bitte stets an eine Ärztin oder einen Arzt.
+Diese Software wird als Open-Source-Projekt ohne Gewährleistung bereitgestellt (Details siehe [LICENSE](LICENSE)). HerzChronik stellt keinerlei medizinische Beratung, Diagnose oder Behandlung dar; bei gesundheitlichen Fragen, Unklarheiten oder Symptomen wenden Sie sich bitte stets an eine Ärztin oder einen Arzt.
