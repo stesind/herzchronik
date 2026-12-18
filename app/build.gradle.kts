@@ -1,7 +1,38 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import javax.inject.Inject
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+}
+
+abstract class SyncDocsAssetsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sourceFiles: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copyDocs() {
+        fs.sync {
+            from(sourceFiles)
+            into(outputDir)
+        }
+    }
 }
 
 android {
@@ -28,6 +59,23 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val taskName = "syncDocsAssets${variant.name.replaceFirstChar { it.uppercase() }}"
+        val syncDocsTask = tasks.register<SyncDocsAssetsTask>(taskName) {
+            sourceFiles.from(
+                rootProject.file("README.md"),
+                rootProject.file("README.de.md"),
+                rootProject.file("LICENSE"),
+            )
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            syncDocsTask,
+            SyncDocsAssetsTask::outputDir,
+        )
     }
 }
 

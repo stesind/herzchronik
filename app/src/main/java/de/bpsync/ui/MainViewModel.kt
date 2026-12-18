@@ -83,6 +83,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _reminders = MutableStateFlow(ReminderScheduler.load(bpApp))
     val reminders = _reminders.asStateFlow()
 
+    private val _themeMode = MutableStateFlow(loadThemeMode(bpApp))
+    val themeMode = _themeMode.asStateFlow()
+
     val hcPermissions get() = hc.permissionsFor(_writeBp.value, _writePulse.value, _writeWeight.value)
 
     private fun str(resId: Int, vararg args: Any): String =
@@ -503,5 +506,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onLanguageChanged(language: AppLanguage, activity: android.app.Activity?) {
         AppLocale.set(bpApp, language, activity)
         Notifications.ensureChannels(bpApp)
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        saveThemeMode(bpApp, mode)
+        _themeMode.value = mode
     }
 }
