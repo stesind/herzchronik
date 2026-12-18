@@ -44,6 +44,8 @@ data class BleUiState(
     val deviceInfo: String = "",
     /** Ergebnis des letzten Versuchs, die Uhr des Geräts zu stellen. */
     val clockStatus: String = "",
+    /** Zuletzt gelesener Akkustand des Messgeräts in Prozent (0..100). */
+    val batteryPercent: Int? = null,
 )
 
 /** Zeit-Eigenschaft des Geräts, in die die Handyzeit geschrieben werden kann. */
@@ -74,6 +76,8 @@ class BpBleManager(private val context: Context) {
         val CURRENT_TIME_SERVICE: UUID = uuid16(0x1805)
         val CURRENT_TIME: UUID = uuid16(0x2A2B)
         val DATE_TIME: UUID = uuid16(0x2A08)
+        val BATTERY_SERVICE: UUID = uuid16(0x180F)
+        val BATTERY_LEVEL: UUID = uuid16(0x2A19)
         private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
         private const val CONNECT_TIMEOUT_MS = 15_000L
@@ -90,7 +94,10 @@ class BpBleManager(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(
-        BleUiState(deviceInfo = prefs.getString("last_device_info", "").orEmpty()),
+        BleUiState(
+            deviceInfo = prefs.getString("last_device_info", "").orEmpty(),
+            batteryPercent = prefs.getInt("last_battery_percent", -1).takeIf { it in 0..100 },
+        ),
     )
     val state: StateFlow<BleUiState> = _state.asStateFlow()
 
@@ -537,7 +544,11 @@ class BpBleManager(private val context: Context) {
                     // Opcode 0x01 = "Report stored records", Operator 0x01 = "All records"
                     enqueue { gg -> writeCharacteristic(gg, racp, byteArrayOf(0x01, 0x01)) }
                 }
-                // Uhr zuletzt stellen, damit die Messwertübertragung Vorrang hat.
+                // Uhr und Akkustand nach den Messwerten lesen/stellen, damit die Übertragung Vorrang hat.
+                val battery = g.getService(BATTERY_SERVICE)?.getCharacteristic(BATTERY_LEVEL)
+                if (battery != null && (battery.properties and BluetoothGattCharacteristic.PROPERTY_READ) != 0) {
+                    enqueue { gg -> gg.readCharacteristic(battery) }
+                }
                 if (clockSync) {
                     if (clock != null) {
                         enqueue { gg -> writeClock(gg, clock) }
@@ -580,6 +591,22 @@ class BpBleManager(private val context: Context) {
 
         @Deprecated("Für API < 33")
         @Suppress("DEPRECATION")
+        override fun onCharacteristicRead(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
+            val v = ch.value ?: ByteArray(0)
+            handler.post { if (g === gatt) handleRead(ch.uuid, v, status) }
+        }
+
+        override fun onCharacteristicRead(
+            g: BluetoothGatt,
+            ch: BluetoothGattCharacteristic,
+            value: ByteArray,
+            status: Int,
+        ) {
+            handler.post { if (g === gatt) handleRead(ch.uuid, value, status) }
+        }
+
+        @Deprecated("Für API < 33")
+        @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) {
             val v = ch.value ?: return
             handler.post { if (g === gatt) handleChanged(ch.uuid, v) }
@@ -588,6 +615,17 @@ class BpBleManager(private val context: Context) {
         override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
             handler.post { if (g === gatt) handleChanged(ch.uuid, value) }
         }
+    }
+
+    private fun handleRead(uuid: UUID, value: ByteArray, status: Int) {
+        if (status == BluetoothGatt.GATT_SUCCESS && uuid == BATTERY_LEVEL) {
+            val pct = value.firstOrNull()?.toInt()?.and(0xFF)?.takeIf { it in 0..100 }
+            if (pct != null) {
+                prefs.edit().putInt("last_battery_percent", pct).apply()
+                _state.update { it.copy(batteryPercent = pct) }
+            }
+        }
+        opDone()
     }
 
     private fun handleChanged(uuid: UUID, value: ByteArray) {
