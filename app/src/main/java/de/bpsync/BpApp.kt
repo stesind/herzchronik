@@ -10,6 +10,7 @@ import de.bpsync.data.KnownDevices
 import de.bpsync.data.UserProfileStore
 import de.bpsync.health.HealthConnectSync
 import de.bpsync.sync.Notifications
+import de.bpsync.sync.ReminderScheduler
 import de.bpsync.sync.SyncCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,7 @@ class BpApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.ensureChannels(this)
+        ReminderScheduler.syncAll(this)
         ble.setClockSync(prefs.getBoolean("clock_sync", false))
         // Bekannte Geräte immer an den BLE-Client weiterreichen (er verbindet sich nur mit diesen).
         appScope.launch { knownDevices.known.collect { ble.setKnown(it) } }

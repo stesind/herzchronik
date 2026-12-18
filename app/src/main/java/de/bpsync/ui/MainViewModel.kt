@@ -18,6 +18,8 @@ import de.bpsync.data.roundWeightTenths
 import de.bpsync.data.stepWeightTenths
 import de.bpsync.sync.Notifications
 import de.bpsync.sync.PendingItem
+import de.bpsync.sync.ReminderScheduler
+import de.bpsync.sync.ReminderSettings
 import de.bpsync.sync.SyncOutcome
 import de.bpsync.sync.SyncService
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +74,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _writeWeight = MutableStateFlow(prefs.getBoolean("write_weight", false))
     val writeWeight = _writeWeight.asStateFlow()
 
+    private val _reminders = MutableStateFlow(ReminderScheduler.load(bpApp))
+    val reminders = _reminders.asStateFlow()
+
     val hcPermissions get() = hc.permissionsFor(_writeBp.value, _writePulse.value, _writeWeight.value)
 
     init {
@@ -86,6 +91,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setGender(gender: Gender) = bpApp.userProfile.setGender(gender)
     fun setWeightKg(weightKg: Float?) = bpApp.userProfile.setWeightKg(weightKg)
     fun setMedication(medication: String) = bpApp.userProfile.setMedication(medication)
+
+    fun updateReminders(updated: ReminderSettings) {
+        _reminders.value = updated
+        ReminderScheduler.saveAndSync(bpApp, updated)
+    }
 
     // ---------- Geräte ----------
 

@@ -110,6 +110,7 @@ fun MainScreen(vm: MainViewModel) {
     val writeBp by vm.writeBp.collectAsStateWithLifecycle()
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
     val writeWeight by vm.writeWeight.collectAsStateWithLifecycle()
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
     val userProfile by vm.userProfile.collectAsStateWithLifecycle()
@@ -256,6 +257,7 @@ fun MainScreen(vm: MainViewModel) {
                 writeBp = writeBp,
                 writePulse = writePulse,
                 writeWeight = writeWeight,
+                reminders = reminders,
                 snackbar = snackbar,
                 onBack = { screen = AppScreen.MAIN },
                 onBirthDateChange = { vm.setBirthDate(it) },
@@ -278,6 +280,12 @@ fun MainScreen(vm: MainViewModel) {
                 onWritePulseChange = { vm.setWritePulse(it) },
                 onWriteWeightChange = { vm.setWriteWeight(it) },
                 onSyncNow = { vm.syncNow() },
+                onRemindersChange = { updated ->
+                    val enabling = (updated.morningEnabled && !reminders.morningEnabled) ||
+                        (updated.eveningEnabled && !reminders.eveningEnabled)
+                    if (enabling) withNotifications { vm.updateReminders(updated) }
+                    else vm.updateReminders(updated)
+                },
             )
         }
         AppScreen.MAIN -> {
