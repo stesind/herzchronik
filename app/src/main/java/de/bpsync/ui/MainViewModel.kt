@@ -2,7 +2,9 @@ package de.bpsync.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,25 +12,21 @@ import de.bpsync.BpApp
 import de.bpsync.ble.RawMeasurement
 import de.bpsync.data.CsvExporter
 import de.bpsync.data.Measurement
+import de.bpsync.sync.SyncOutcome
+import de.bpsync.sync.SyncService
+import de.bpsync.sync.toEntity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
 enum class ImportMode { CURRENT, HISTORY }
 enum class HcState { CHECKING, UNAVAILABLE, UPDATE_REQUIRED, NEEDS_PERMISSION, READY }
-
-data class DeviceInfo(val address: String?, val name: String?)
 
 /** Ein vom Gerät empfangener, noch nicht gespeicherter Historien-Eintrag mit editierbarer Zeit. */
 data class PendingItem(
@@ -38,25 +36,25 @@ data class PendingItem(
     val selected: Boolean = true,
 )
 
-private sealed interface SyncOutcome {
-    data class Synced(val count: Int) : SyncOutcome
-    data object NothingToDo : SyncOutcome
-    data object NotReady : SyncOutcome
-    data object Failed : SyncOutcome
-}
-
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val bpApp = app as BpApp
     private val dao = bpApp.db.measurementDao()
     private val ble = bpApp.ble
     private val hc = bpApp.hc
+    private val coordinator = bpApp.coordinator
     private val prefs = app.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
     val measurements: StateFlow<List<Measurement>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val bleState = ble.state
+
+    /** Bekannte Geräte (Rückfrage bestätigt oder manuell ausgewählt). */
+    val knownDevices = bpApp.knownDevices.known
+
+    /** Neu gefundenes Blutdruckgerät, über das noch entschieden werden muss (Dialog in der App). */
+    val pendingNewDevice = bpApp.pendingNewDevice
 
     private val _mode = MutableStateFlow(ImportMode.CURRENT)
     val mode = _mode.asStateFlow()
@@ -70,73 +68,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _hcState = MutableStateFlow(HcState.CHECKING)
     val hcState = _hcState.asStateFlow()
 
-    private val _device = MutableStateFlow(
-        DeviceInfo(prefs.getString("device_address", null), prefs.getString("device_name", null)),
-    )
-    val device = _device.asStateFlow()
-
     private val _writePulse = MutableStateFlow(prefs.getBoolean("write_pulse", true))
     val writePulse = _writePulse.asStateFlow()
 
     val hcPermissions get() = hc.permissions
 
-    private val buffer = mutableListOf<RawMeasurement>()
-    private var flushJob: Job? = null
     private var keyCounter = 0L
-    private val syncMutex = Mutex()
 
     init {
-        viewModelScope.launch {
-            ble.measurements.collect { raw ->
-                synchronized(buffer) { buffer += raw }
-                flushJob?.cancel()
-                // Das Gerät sendet mehrere Messwerte kurz hintereinander: erst nach einer Pause verarbeiten.
-                flushJob = launch {
-                    delay(2_500)
-                    flush()
-                }
+        // Im Modus "Historie" übernimmt die offene App den Stapel selbst (Zeiten prüfen und anpassen);
+        // sonst speichert der Koordinator die neueste Messung als "aktuelle Messung".
+        coordinator.historyHandler = { batch ->
+            if (_mode.value == ImportMode.HISTORY && coordinator.uiVisible) {
+                stageHistory(batch)
+                true
+            } else {
+                false
             }
         }
         viewModelScope.launch {
-            // Ist noch kein Gerät gewählt, merkt sich die App das erste erkannte Blutdruckgerät.
-            ble.seenDevices.collect { seen ->
-                if (_device.value.address == null) {
-                    storeDevice(seen.address, seen.name)
-                    _message.value = "Gerät erkannt und gespeichert: ${seen.name ?: seen.address}"
-                }
-            }
+            coordinator.messages.collect { text -> if (coordinator.uiVisible) _message.value = text }
         }
         ble.setClockSync(prefs.getBoolean("clock_sync", false))
         refreshHc()
     }
 
-    // ---------- Gerät / Modus ----------
+    // ---------- Geräte / Modus ----------
 
     fun setMode(m: ImportMode) { _mode.value = m }
 
-    private fun storeDevice(address: String, name: String?) {
-        prefs.edit().putString("device_address", address).putString("device_name", name).apply()
-        _device.value = DeviceInfo(address, name)
-        ble.setTarget(address, name)
+    /** Manuelle Auswahl in der Geräteliste zählt als Bestätigung. */
+    fun selectDevice(address: String, name: String?) {
+        bpApp.knownDevices.add(address, name)
+        ble.stopScan()
+        _message.value = "${name ?: address} als bekanntes Gerät hinzugefügt"
     }
 
-    fun selectDevice(address: String, name: String?) {
-        storeDevice(address, name)
-        ble.stopScan()
+    fun removeKnownDevice(address: String) {
+        bpApp.knownDevices.remove(address)
+    }
+
+    /** Antwort auf den Dialog "Neues Blutdruckgerät gefunden". */
+    fun answerNewDevice(add: Boolean) {
+        val device = pendingNewDevice.value ?: return
+        bpApp.decideNewDevice(device.address, device.name, add)
+        _message.value = if (add) {
+            "${device.name ?: device.address} hinzugefügt. Die Messung wird synchronisiert, sobald das Gerät sendet."
+        } else {
+            "${device.name ?: device.address} wird ignoriert."
+        }
     }
 
     fun startScan() = ble.startScan()
     fun stopScan() = ble.stopScan()
 
-    // ---------- Automatische Dauersuche (nur im Vordergrund) ----------
+    // ---------- Automatische Dauersuche (nur bei sichtbarer App) ----------
 
     private val _autoEnabled = MutableStateFlow(prefs.getBoolean("auto_scan", true))
     val autoEnabled = _autoEnabled.asStateFlow()
 
-    /** Schalter in der Oberfläche; Start/Stopp der Suche folgt dem Lebenszyklus (siehe onForeground). */
     fun setAutoEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("auto_scan", enabled).apply()
         _autoEnabled.value = enabled
+        bpApp.reconcileScanning()
+    }
+
+    // ---------- Hintergrunddienst ----------
+
+    private val _serviceEnabled = MutableStateFlow(bpApp.serviceEnabled)
+    val serviceEnabled = _serviceEnabled.asStateFlow()
+
+    /** Schalter "Im Hintergrund auf das Gerät warten". Berechtigungen fragt die Oberfläche vorher ab. */
+    fun setServiceEnabled(enabled: Boolean) {
+        bpApp.serviceEnabled = enabled
+        _serviceEnabled.value = enabled
+        val ctx = getApplication<Application>()
+        if (enabled) startService() else ctx.stopService(Intent(ctx, SyncService::class.java))
+    }
+
+    private fun startService() {
+        val ctx = getApplication<Application>()
+        try {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, SyncService::class.java))
+        } catch (e: Exception) {
+            _message.value = "Hintergrunddienst konnte nicht starten: ${e.message}"
+        }
     }
 
     // ---------- Uhr des Geräts stellen ----------
@@ -151,64 +167,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ble.setClockSync(enabled)
     }
 
-    /** App kommt in den Vordergrund (oder Schalter wurde eingeschaltet): Dauersuche starten. */
+    // ---------- Lebenszyklus ----------
+
+    /** App kommt in den Vordergrund: schneller scannen, Suche und Dienst bei Bedarf starten. */
     fun onForeground() {
-        if (_autoEnabled.value) ble.startAuto(_device.value.address, _device.value.name)
+        coordinator.uiVisible = true
+        ble.setUiVisible(true)
+        _serviceEnabled.value = bpApp.serviceEnabled // der Dienst kann über seine Benachrichtigung beendet worden sein
+        if (bpApp.serviceEnabled && !bpApp.serviceRunning) startService()
+        bpApp.reconcileScanning()
     }
 
-    /** App verlässt den Vordergrund (oder Schalter wurde ausgeschaltet): Suche und Verbindung beenden. */
-    fun onBackground() = ble.stopAuto()
+    /** App verlässt den Vordergrund: die Suche läuft nur weiter, wenn der Hintergrunddienst läuft. */
+    fun onBackground() {
+        coordinator.uiVisible = false
+        ble.setUiVisible(false)
+        bpApp.reconcileScanning()
+    }
 
     fun showMessage(text: String) { _message.value = text }
     fun consumeMessage() { _message.value = null }
 
     override fun onCleared() {
-        ble.close()
+        coordinator.historyHandler = null
         super.onCleared()
     }
 
-    // ---------- Import ----------
-
-    private fun toMeasurement(raw: RawMeasurement, measuredAt: Long, source: String) = Measurement(
-        systolic = raw.systolic,
-        diastolic = raw.diastolic,
-        pulse = raw.pulse,
-        meanArterial = raw.meanArterial,
-        measuredAt = measuredAt,
-        deviceTime = raw.deviceTime?.atZone(zone)?.toInstant()?.toEpochMilli(),
-        source = source,
-        userId = raw.userId,
-        irregularPulse = raw.irregularPulse,
-        bodyMovement = raw.bodyMovement,
-        fingerprint = raw.fingerprint(),
-        updatedAt = System.currentTimeMillis(),
-    )
-
-    private suspend fun flush() = withContext(NonCancellable) {
-        val batch = synchronized(buffer) { buffer.toList().also { buffer.clear() } }
-        if (batch.isEmpty()) return@withContext
-        when (_mode.value) {
-            ImportMode.CURRENT -> importCurrent(batch)
-            ImportMode.HISTORY -> stageHistory(batch)
-        }
-    }
-
-    /** Aktuelle Messung: neuester Eintrag, Zeitpunkt wird automatisch auf "jetzt" gesetzt. */
-    private suspend fun importCurrent(batch: List<RawMeasurement>) {
-        val latest = batch.filter { it.deviceTime != null }
-            .maxByOrNull { it.deviceTime!!.toEpochSecond(java.time.ZoneOffset.UTC) }
-            ?: batch.last()
-        val id = dao.insert(toMeasurement(latest, System.currentTimeMillis(), "aktuell"))
-        if (id == -1L) {
-            _message.value = "Diese Messung (${latest.systolic}/${latest.diastolic}) wurde bereits importiert."
-            return
-        }
-        val outcome = syncUnsynced()
-        if (outcome !is SyncOutcome.Failed) {
-            _message.value = "Aktuelle Messung ${latest.systolic}/${latest.diastolic} gespeichert" +
-                if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
-        }
-    }
+    // ---------- Import (Historie) ----------
 
     /** Historie: Einträge landen zur Kontrolle (und Zeitkorrektur) in der Importliste. */
     private suspend fun stageHistory(batch: List<RawMeasurement>) {
@@ -268,13 +253,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            val ids = dao.insertAll(items.map { toMeasurement(it.raw, it.measuredAt, "historie") })
+            val ids = dao.insertAll(items.map { it.raw.toEntity(it.measuredAt, "historie") })
             val inserted = ids.count { it != -1L }
             _pending.value = emptyList()
-            val outcome = syncUnsynced()
-            if (outcome !is SyncOutcome.Failed) {
-                _message.value = "$inserted Messung(en) importiert" +
-                    if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
+            _message.value = when (val outcome = syncUnsynced()) {
+                is SyncOutcome.Synced -> "$inserted Messung(en) importiert und mit Health Connect synchronisiert"
+                is SyncOutcome.Failed -> "$inserted Messung(en) importiert. ${outcome.message}"
+                else -> "$inserted Messung(en) importiert"
             }
         }
     }
@@ -284,7 +269,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateTime(m: Measurement, newMillis: Long) {
         viewModelScope.launch {
             dao.update(m.copy(measuredAt = newMillis, syncedToHc = false, updatedAt = System.currentTimeMillis()))
-            syncUnsynced()
+            val outcome = syncUnsynced()
+            if (outcome is SyncOutcome.Failed) _message.value = outcome.message
         }
     }
 
@@ -333,23 +319,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is SyncOutcome.Synced -> _message.value = "${outcome.count} Messung(en) synchronisiert"
                 SyncOutcome.NothingToDo -> _message.value = "Alles bereits synchronisiert"
                 SyncOutcome.NotReady -> _message.value = "Health Connect ist noch nicht eingerichtet"
-                SyncOutcome.Failed -> Unit // Fehlermeldung wurde bereits gesetzt
+                is SyncOutcome.Failed -> _message.value = outcome.message
             }
         }
     }
 
-    private suspend fun syncUnsynced(): SyncOutcome = syncMutex.withLock {
-        if (refreshHcNow() != HcState.READY) return@withLock SyncOutcome.NotReady
-        val items = dao.getUnsynced()
-        if (items.isEmpty()) return@withLock SyncOutcome.NothingToDo
-        try {
-            hc.write(items, _device.value.name, _writePulse.value)
-            dao.markSynced(items.map { it.id })
-            SyncOutcome.Synced(items.size)
-        } catch (e: Exception) {
-            _message.value = "Health-Connect-Fehler: ${e.message}"
-            SyncOutcome.Failed
-        }
+    /** Synchronisiert über den gemeinsamen Koordinator (derselbe wie im Hintergrunddienst). */
+    private suspend fun syncUnsynced(): SyncOutcome {
+        val outcome = coordinator.syncUnsynced()
+        refreshHcNow()
+        return outcome
     }
 
     // ---------- CSV ----------

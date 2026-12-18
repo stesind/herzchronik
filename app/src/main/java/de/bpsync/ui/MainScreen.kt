@@ -69,7 +69,9 @@ fun MainScreen(vm: MainViewModel) {
     val mode by vm.mode.collectAsStateWithLifecycle()
     val ble by vm.bleState.collectAsStateWithLifecycle()
     val hcState by vm.hcState.collectAsStateWithLifecycle()
-    val device by vm.device.collectAsStateWithLifecycle()
+    val known by vm.knownDevices.collectAsStateWithLifecycle()
+    val pendingNew by vm.pendingNewDevice.collectAsStateWithLifecycle()
+    val serviceEnabled by vm.serviceEnabled.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
@@ -111,10 +113,34 @@ fun MainScreen(vm: MainViewModel) {
         }
     }
 
-    // Dauersuche nur im Vordergrund: beim Fortsetzen (oder Einschalten des Schalters) starten,
-    // beim Pausieren (oder Ausschalten) beenden.
-    LifecycleResumeEffect(autoEnabled) {
-        if (autoEnabled) withBle { vm.onForeground() }
+    // Benachrichtigungen (Android 13+): für die Rückfrage zu neuen Geräten. Optional, es gibt den Dialog als Ersatz.
+    var afterNotifPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            vm.showMessage("Ohne Benachrichtigungen erscheint die Rückfrage zu neuen Geräten nur in der App.")
+        }
+        afterNotifPermission?.invoke()
+        afterNotifPermission = null
+    }
+
+    fun withNotifications(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            afterNotifPermission = action
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            action()
+        }
+    }
+
+    // Beim Fortsetzen: Suche starten (bei sichtbarer App, wenn der Schalter an ist) und den
+    // Hintergrunddienst bei Bedarf starten. Beim Pausieren läuft nur noch der Dienst weiter.
+    LifecycleResumeEffect(Unit) {
+        withBle { vm.onForeground() }
         onPauseOrDispose { vm.onBackground() }
     }
 
@@ -152,10 +178,19 @@ fun MainScreen(vm: MainViewModel) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Blutdruckmessgerät", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            device.address?.let { "${device.name ?: "Unbekannt"} ($it)" }
-                                ?: "Noch kein Gerät ausgewählt",
-                        )
+                        if (known.isEmpty()) {
+                            Text("Noch kein bekanntes Gerät.")
+                        } else {
+                            known.forEach { d ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(d.name ?: "Unbekannt", style = MaterialTheme.typography.titleSmall)
+                                        Text(d.address, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { vm.removeKnownDevice(d.address) }) { Text("Entfernen") }
+                                }
+                            }
+                        }
                         Text(ble.status, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
@@ -185,9 +220,28 @@ fun MainScreen(vm: MainViewModel) {
                             Text("Dauernd nach dem Gerät suchen (solange die App offen ist)")
                         }
                         Text(
-                            "Das Gerät muss nicht gekoppelt werden. Starte die Messung; sobald sie beendet ist, " +
-                                "verbindet sich die App automatisch und holt die Daten ab. Beim ersten Mal wird das " +
-                                "Gerät automatisch erkannt und gespeichert.",
+                            "Das Gerät muss nicht gekoppelt werden. Sobald eine Messung beendet ist, verbindet sich " +
+                                "die App mit einem bekannten Gerät und holt die Daten ab. Ein neues Blutdruckgerät " +
+                                "wird nie automatisch verbunden: Die App fragt zuerst, ob sie es hinzufügen soll, " +
+                                "und synchronisiert erst danach.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = serviceEnabled,
+                                onCheckedChange = { on ->
+                                    if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
+                                    else vm.setServiceEnabled(false)
+                                },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Im Hintergrund auf das Gerät warten (Hintergrunddienst)")
+                        }
+                        Text(
+                            "Auch bei geschlossener App: Sobald ein bekanntes Gerät sendet, speichert die App die " +
+                                "neueste Messung und synchronisiert sie mit Health Connect. Dafür zeigt Android eine " +
+                                "dauerhafte Benachrichtigung. Ältere Messungen im Gerät liest der Modus „Historie“ in " +
+                                "der offenen App ein.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -347,6 +401,21 @@ fun MainScreen(vm: MainViewModel) {
     }
 
     // ---------- Dialoge ----------
+    pendingNew?.let { d ->
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Neues Blutdruckgerät gefunden") },
+            text = {
+                Text(
+                    "${d.name ?: "Unbekannt"} (${d.address})\n\nAls bekanntes Gerät hinzufügen? " +
+                        "Erst danach wird synchronisiert.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.answerNewDevice(true) }) { Text("Hinzufügen") } },
+            dismissButton = { TextButton(onClick = { vm.answerNewDevice(false) }) { Text("Ignorieren") } },
+        )
+    }
+
     if (showScan) {
         AlertDialog(
             onDismissRequest = { vm.stopScan(); showScan = false },

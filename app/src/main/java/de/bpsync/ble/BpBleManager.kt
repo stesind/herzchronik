@@ -11,12 +11,14 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelUuid
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -83,6 +85,7 @@ class BpBleManager(private val context: Context) {
         private const val COOLDOWN_NO_SERVICE_MS = 60_000L
         private const val RESCAN_DELAY_MS = 1_000L
         private const val SCAN_RETRY_MS = 30_000L
+        private const val NEW_DEVICE_REPEAT_MS = 10 * 60_000L
     }
 
     private val _state = MutableStateFlow(BleUiState())
@@ -91,9 +94,16 @@ class BpBleManager(private val context: Context) {
     private val _measurements = MutableSharedFlow<RawMeasurement>(extraBufferCapacity = 64)
     val measurements: SharedFlow<RawMeasurement> = _measurements
 
-    /** Wird ausgegeben, wenn die automatische Suche ein passendes Gerät gesehen hat. */
-    private val _seenDevices = MutableSharedFlow<FoundDevice>(extraBufferCapacity = 4)
-    val seenDevices: SharedFlow<FoundDevice> = _seenDevices
+    /**
+     * Ein noch unbekanntes Blutdruckgerät (sendet den Dienst 0x1810) wurde gesehen. Die App verbindet
+     * sich damit NICHT, bevor es als bekanntes Gerät bestätigt wurde. Pro Gerät höchstens alle 10 Minuten.
+     */
+    private val _newDevices = MutableSharedFlow<FoundDevice>(extraBufferCapacity = 4)
+    val newDevices: SharedFlow<FoundDevice> = _newDevices
+
+    /** Name des Geräts der letzten Verbindung (für den Health-Connect-Eintrag). */
+    var lastDeviceName: String? = null
+        private set
 
     private val handler = Handler(Looper.getMainLooper())
     private val adapter: BluetoothAdapter? =
@@ -103,7 +113,9 @@ class BpBleManager(private val context: Context) {
     private var autoOn = false
     private var dialogScan = false
     private var scanRunning = false
-    private var target: FoundDevice? = null
+    private var known: List<FoundDevice> = emptyList()
+    private var uiVisible = false
+    private val askedAt = mutableMapOf<String, Long>()
     private var cooldownUntil = 0L
     private var sessionGotData = false
     private var clockSync = false
@@ -115,14 +127,21 @@ class BpBleManager(private val context: Context) {
         clockSync = enabled
     }
 
-    /** Gerät, nach dem die automatische Suche sucht. Ohne Gerät: jedes Gerät mit Blutdruckdienst. */
-    fun setTarget(address: String?, name: String?) {
-        target = address?.let { FoundDevice(name, it) }
+    /** Bekannte Geräte: nur mit diesen verbindet sich die App automatisch. */
+    fun setKnown(devices: List<FoundDevice>) {
+        known = devices
+        if (scanRunning) restartScan() // Scan-Filter neu setzen
     }
 
-    /** Startet die Dauersuche (idempotent). Nur sinnvoll, solange die App im Vordergrund ist. */
-    fun startAuto(address: String?, name: String?) {
-        setTarget(address, name)
+    /** Oberfläche sichtbar: schneller scannen; nur im Hintergrund (Dienst): stromsparender. */
+    fun setUiVisible(visible: Boolean) {
+        if (uiVisible == visible) return
+        uiVisible = visible
+        if (scanRunning) restartScan()
+    }
+
+    /** Startet die Dauersuche (idempotent). */
+    fun startAuto() {
         autoOn = true
         _state.update { it.copy(auto = true) }
         refreshScan()
@@ -140,12 +159,12 @@ class BpBleManager(private val context: Context) {
     fun startScan() {
         dialogScan = true
         _state.update { it.copy(found = emptyList()) }
-        refreshScan()
+        restartScan() // ohne Filter, damit alle Geräte erscheinen
     }
 
     fun stopScan() {
         dialogScan = false
-        refreshScan()
+        restartScan() // zurück zum gefilterten Scan (oder aus)
     }
 
     fun close() {
@@ -177,16 +196,15 @@ class BpBleManager(private val context: Context) {
                 }
             }
 
-            if (autoOn && gatt == null && System.currentTimeMillis() >= cooldownUntil) {
-                val t = target
-                val match = if (t != null) {
-                    dev.address == t.address || (!t.name.isNullOrBlank() && t.name == name)
-                } else {
-                    result.scanRecord?.serviceUuids?.any { it.uuid == BP_SERVICE } == true
+            if (autoOn && gatt == null) {
+                val knownMatch = known.firstOrNull { k ->
+                    dev.address == k.address || (!k.name.isNullOrBlank() && k.name == name)
                 }
-                if (match) {
-                    _seenDevices.tryEmit(FoundDevice(name, dev.address))
-                    connectTo(dev)
+                if (knownMatch != null) {
+                    if (System.currentTimeMillis() >= cooldownUntil) connectTo(dev, knownMatch.name ?: name)
+                } else if (result.scanRecord?.serviceUuids?.any { it.uuid == BP_SERVICE } == true) {
+                    // Unbekanntes Blutdruckgerät: nur melden, nicht verbinden.
+                    announceNewDevice(FoundDevice(name, dev.address))
                 }
             }
         }
@@ -204,6 +222,38 @@ class BpBleManager(private val context: Context) {
         if ((autoOn || dialogScan) && gatt == null) startScanInternal() else stopScanInternal()
     }
 
+    /** Scan mit geänderter Konfiguration (Filter, Modus) neu starten. */
+    private fun restartScan() {
+        stopScanInternal()
+        refreshScan()
+    }
+
+    private fun announceNewDevice(d: FoundDevice) {
+        val now = System.currentTimeMillis()
+        if (now - (askedAt[d.address] ?: 0L) < NEW_DEVICE_REPEAT_MS) return
+        askedAt[d.address] = now
+        _newDevices.tryEmit(d)
+        _state.update { it.copy(status = "Neues Gerät gefunden: ${d.name ?: d.address}. Bitte bestätigen.") }
+    }
+
+    /**
+     * Ohne Filter liefert Android bei ausgeschaltetem Bildschirm keine Scan-Ergebnisse. Deshalb wird
+     * nach bekannten Geräten (Adresse, Name) und nach Geräten mit Blutdruckdienst gefiltert.
+     * Die Geräteliste (Dialog) scannt ohne Filter.
+     */
+    private fun buildFilters(): List<ScanFilter>? {
+        if (dialogScan) return null
+        val filters = mutableListOf<ScanFilter>()
+        for (k in known) {
+            if (BluetoothAdapter.checkBluetoothAddress(k.address)) {
+                filters += ScanFilter.Builder().setDeviceAddress(k.address).build()
+            }
+            if (!k.name.isNullOrBlank()) filters += ScanFilter.Builder().setDeviceName(k.name).build()
+        }
+        filters += ScanFilter.Builder().setServiceUuid(ParcelUuid(BP_SERVICE)).build()
+        return filters
+    }
+
     private fun startScanInternal() {
         if (scanRunning) return
         val ad = adapter
@@ -213,9 +263,10 @@ class BpBleManager(private val context: Context) {
         }
         val scanner = ad.bluetoothLeScanner ?: return
         try {
+            val mode = if (uiVisible) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED
             scanner.startScan(
-                null,
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+                buildFilters(),
+                ScanSettings.Builder().setScanMode(mode).build(),
                 scanCallback,
             )
             scanRunning = true
@@ -265,10 +316,11 @@ class BpBleManager(private val context: Context) {
         handler.postDelayed(finishSoon, delayMs)
     }
 
-    private fun connectTo(dev: BluetoothDevice) {
+    private fun connectTo(dev: BluetoothDevice, name: String?) {
         stopScanInternal()
         synchronized(ops) { ops.clear(); busy = false }
         sessionGotData = false
+        lastDeviceName = name
         _state.update { it.copy(status = "Gerät gefunden, verbinde …") }
         // autoConnect = false: direkter, schneller Verbindungsaufbau, passend für ein Gerät,
         // das nach der Messung nur kurz sendet. createBond() wird bewusst nie aufgerufen.
