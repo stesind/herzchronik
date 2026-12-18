@@ -1,4 +1,366 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BP Sync</string>
+
+    <!-- Common -->
+    <string name="common_back">Back</string>
+    <string name="common_menu">Menu</string>
+    <string name="common_close">Close</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_change">Change</string>
+    <string name="common_apply">Apply</string>
+    <string name="common_discard">Discard</string>
+    <string name="common_add">Add</string>
+    <string name="common_ignore">Ignore</string>
+    <string name="common_stop">Stop</string>
+    <string name="common_unknown">Unknown</string>
+    <string name="common_not_set">Not set</string>
+    <string name="common_not_specified">Not specified</string>
+    <string name="common_yes">yes</string>
+    <string name="common_no">no</string>
+    <string name="common_checking">Checking…</string>
+    <string name="common_share">Share</string>
+
+    <!-- Menu -->
+    <string name="menu_chart">Chart</string>
+    <string name="menu_pdf_report">Doctor report (PDF)</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_csv_export">CSV export</string>
+    <string name="menu_csv_import">CSV import</string>
+
+    <!-- Main screen -->
+    <string name="main_device_title">Blood pressure monitor</string>
+    <string name="main_no_known_device">No known device yet.</string>
+    <string name="main_select_device_manual">Select device manually</string>
+    <string name="main_battery_level">Monitor battery: %1$d %%</string>
+    <string name="main_battery_low_suffix"> – replace battery soon</string>
+    <string name="main_notif_disabled_short">Notifications are disabled – background service alerts are hidden.</string>
+    <string name="main_allow_notifications">Allow notifications</string>
+    <string name="main_hc_title">Health Connect</string>
+    <string name="main_hc_unavailable">Not available</string>
+    <string name="main_hc_update_required">Inactive (update required in Settings)</string>
+    <string name="main_hc_disabled">Sync disabled</string>
+    <string name="main_hc_needs_permission">Inactive – grant permissions in Settings (%1$s)</string>
+    <string name="main_hc_active">Active: %1$s</string>
+    <string name="main_hc_type_bp">Blood pressure</string>
+    <string name="main_hc_type_pulse">Pulse</string>
+    <string name="main_hc_type_weight">Weight</string>
+
+    <string name="main_current_assessment">Latest assessment</string>
+    <string name="main_pulse_inline"> · Pulse %1$d</string>
+    <string name="main_pulse_bpm_inline"> · Pulse %1$d bpm</string>
+    <string name="main_med_taken_short"> · Med. ✓</string>
+    <string name="main_weight_label">Weight</string>
+    <string name="main_weight_minus">−0.1</string>
+    <string name="main_weight_plus">+0.1</string>
+    <string name="main_med_taken_checkbox">Medication taken</string>
+
+    <string name="main_older_title">Review older measurements (%1$d)</string>
+    <string name="main_older_hint">Tap a row’s date/time to adjust it and select which measurements to import.</string>
+    <string name="main_older_col_value">Reading</string>
+    <string name="main_older_col_datetime">Date &amp; time</string>
+    <string name="main_older_pulse_sub">Pulse %1$d</string>
+    <string name="main_older_device_time">Device: %1$s</string>
+    <string name="main_shift_minus_day">−1 day</string>
+    <string name="main_shift_minus_hour">−1 hr</string>
+    <string name="main_shift_plus_hour">+1 hr</string>
+    <string name="main_shift_plus_day">+1 day</string>
+    <string name="main_shift_all_now">Set all to now</string>
+    <string name="main_import_selected">Import (%1$d)</string>
+
+    <string name="main_saved_measurements">Saved measurements (%1$d)</string>
+    <string name="main_synced_hc">✓ HC</string>
+    <string name="main_pending_hc">· pending</string>
+    <string name="main_fab_add_manual">Add manual measurement</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_new_device_title">New blood pressure monitor found</string>
+    <string name="dialog_new_device_body">%1$s (%2$s)\n\nAdd as a known device? Syncing starts only after confirmation.</string>
+    <string name="dialog_scan_running">Scanning…</string>
+    <string name="dialog_scan_select">Select device</string>
+    <string name="dialog_scan_empty">Nothing found yet. The monitor only broadcasts after completing a measurement: keep this dialog open and take a measurement.</string>
+    <string name="dialog_scan_bonded_suffix"> · paired</string>
+    <string name="dialog_scan_retry">Scan again</string>
+    <string name="dialog_datetime_title">Date &amp; time</string>
+    <string name="dialog_datetime_edit_title">Change date &amp; time</string>
+    <string name="dialog_change_date">Change date</string>
+    <string name="dialog_change_time">Change time</string>
+    <string name="dialog_set_now">Set to now</string>
+    <string name="dialog_shift_others">Shift all other entries by the same difference</string>
+    <string name="dialog_time_title">Time</string>
+
+    <string name="dialog_detail_pulse">Pulse: %1$s</string>
+    <string name="dialog_detail_pulse_bpm">%1$d bpm</string>
+    <string name="dialog_detail_irregular_suffix"> (irregular)</string>
+    <string name="dialog_detail_note_label">Note</string>
+    <string name="dialog_detail_note_placeholder">e.g. after exercise, left arm</string>
+    <string name="dialog_detail_source">Source: %1$s</string>
+    <string name="dialog_detail_device_time">Device time: %1$s</string>
+    <string name="dialog_detail_edit_time">Change time</string>
+    <string name="dialog_delete_title">Delete measurement?</string>
+    <string name="dialog_delete_body">%1$d/%2$d mmHg from %3$s will also be removed from Health Connect.</string>
+
+    <string name="dialog_manual_title">Add manual measurement</string>
+    <string name="dialog_manual_sys">Systolic</string>
+    <string name="dialog_manual_dia">Diastolic</string>
+    <string name="dialog_manual_pulse">Pulse (opt.)</string>
+    <string name="dialog_manual_weight">Weight (opt.)</string>
+    <string name="dialog_manual_time_prefix">Time: %1$s</string>
+    <string name="dialog_manual_note_label">Note (optional)</string>
+    <string name="dialog_manual_note_placeholder">e.g. at doctor’s office, after exercise</string>
+
+    <string name="dialog_pdf_title">Doctor report (PDF)</string>
+    <string name="dialog_pdf_range">Time range</string>
+    <string name="dialog_pdf_name_label">Name (optional)</string>
+    <string name="dialog_pdf_name_placeholder">Printed in the report header</string>
+    <string name="dialog_pdf_share_chooser">Share doctor report</string>
+    <string name="dialog_pdf_share_subject">Blood pressure doctor report</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_language_en">English</string>
+
+    <string name="settings_profile_title">Personal data</string>
+    <string name="settings_profile_name_label">Name (optional, for doctor report)</string>
+    <string name="settings_profile_birthdate">Date of birth: %1$s</string>
+    <string name="settings_profile_age_suffix"> (%1$d yrs)</string>
+    <string name="settings_profile_pick_birthdate">Select date of birth</string>
+    <string name="settings_profile_gender">Gender</string>
+    <string name="settings_profile_weight">Weight</string>
+    <string name="settings_profile_medication">Medication</string>
+    <string name="settings_profile_medication_placeholder">e.g. Ramipril 5 mg</string>
+    <string name="settings_profile_medication_hint">The medication entered here is saved automatically with every new measurement.</string>
+    <string name="settings_profile_disclaimer">Classification follows ESC/ESH guidelines (WHO) with age-adjusted target ranges – does not replace medical advice.</string>
+
+    <string name="settings_ble_title">Bluetooth &amp; background service</string>
+    <string name="settings_ble_auto_scan">Continuously scan for device (while app is open)</string>
+    <string name="settings_ble_auto_scan_desc">No pairing required. Once a measurement finishes, the app connects to a known device and fetches the data. Unknown monitors are never connected automatically: the app asks first before syncing.</string>
+    <string name="settings_ble_service">Wait for device in background (background service)</string>
+    <string name="settings_ble_service_desc">Works even when the app is closed: as soon as a known device transmits, the app saves the latest measurement and syncs with Health Connect. Android displays a persistent notification. Additional older offline readings wait in the app for review.</string>
+    <string name="settings_ble_notif_disabled">Notifications are disabled – Android hides background service and sync notifications.</string>
+    <string name="settings_system_settings">System settings</string>
+    <string name="settings_battery_unrestricted">Battery optimization: Unrestricted ✓</string>
+    <string name="settings_battery_restricted">Battery optimization is enabled – some devices (e.g. Samsung) may stop the background service in standby. Set to “Unrestricted” for reliable background sync.</string>
+    <string name="settings_battery_open">Open battery settings</string>
+    <string name="settings_ble_clock_sync">Set monitor clock to phone time on every connection</string>
+
+    <string name="settings_devices_title">Known devices</string>
+    <string name="settings_devices_show_info">Show device info</string>
+    <string name="settings_devices_hide_info">Hide device info</string>
+
+    <string name="settings_hc_unavailable">Health Connect is not available on this device.</string>
+    <string name="settings_hc_update_required">Health Connect needs to be installed or updated.</string>
+    <string name="settings_hc_open_play_store">Open in Play Store</string>
+    <string name="settings_hc_write_bp">Sync blood pressure</string>
+    <string name="settings_hc_write_pulse">Include pulse as heart rate</string>
+    <string name="settings_hc_write_weight">Sync weight</string>
+    <string name="settings_hc_disabled">Sync disabled.</string>
+    <string name="settings_hc_missing_perms">Health Connect permissions are still missing for the selected data types.</string>
+    <string name="settings_hc_grant_perms">Grant permissions</string>
+    <string name="settings_hc_ready">Connected. New measurements are written automatically.</string>
+    <string name="settings_hc_sync_now">Sync now</string>
+
+    <string name="settings_reminders_title">Measurement reminders</string>
+    <string name="settings_reminders_morning">Morning</string>
+    <string name="settings_reminders_evening">Evening</string>
+    <string name="settings_reminders_morning_dialog">Morning reminder</string>
+    <string name="settings_reminders_evening_dialog">Evening reminder</string>
+    <string name="settings_reminders_notif_disabled">Notifications are disabled – reminders cannot be shown until enabled.</string>
+
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_enabled">Notifications are enabled.</string>
+    <string name="settings_notifications_disabled">Notifications are disabled.</string>
+    <string name="settings_notifications_open">Android notification settings</string>
+
+    <!-- Chart screen -->
+    <string name="chart_title">Chart</string>
+    <string name="chart_range_7d">7 days</string>
+    <string name="chart_range_30d">30 days</string>
+    <string name="chart_range_90d">90 days</string>
+    <string name="chart_range_all">All</string>
+    <string name="chart_empty_title">No measurements</string>
+    <string name="chart_empty_body">There are no saved measurements in this time range yet.</string>
+    <string name="chart_bp_title">Blood pressure trend</string>
+    <string name="chart_pulse_chip">Pulse</string>
+    <string name="chart_legend_sys">Systolic</string>
+    <string name="chart_legend_dia">Diastolic</string>
+    <string name="chart_legend_pulse">Pulse</string>
+    <string name="chart_stat_count">Readings</string>
+    <string name="chart_stat_avg_bp">Avg BP</string>
+    <string name="chart_stat_minmax_sys">Min / Max Sys</string>
+    <string name="chart_stat_avg_pulse">Avg Pulse</string>
+    <string name="chart_stat_avg_morning">Avg Morning</string>
+    <string name="chart_stat_avg_evening">Avg Evening</string>
+    <string name="chart_stat_avg_7d">7-day Avg</string>
+    <string name="chart_weight_title">Weight trend (kg)</string>
+    <string name="chart_stat_avg_weight">Avg Weight</string>
+    <string name="chart_stat_min">Min</string>
+    <string name="chart_stat_max">Max</string>
+
+    <!-- Gender & BP Categories -->
+    <string name="gender_unspecified">Not specified</string>
+    <string name="gender_female">Female</string>
+    <string name="gender_male">Male</string>
+    <string name="gender_diverse">Diverse</string>
+
+    <string name="bp_cat_low">Low</string>
+    <string name="bp_cat_low_short">Low</string>
+    <string name="bp_cat_optimal">Optimal</string>
+    <string name="bp_cat_optimal_short">Optimal</string>
+    <string name="bp_cat_normal">Normal (Good)</string>
+    <string name="bp_cat_normal_short">Normal</string>
+    <string name="bp_cat_high_normal">High-normal</string>
+    <string name="bp_cat_high_normal_short">High-norm.</string>
+    <string name="bp_cat_grade_1">Elevated (Grade 1)</string>
+    <string name="bp_cat_grade_1_short">Grade 1</string>
+    <string name="bp_cat_grade_2">High (Grade 2)</string>
+    <string name="bp_cat_grade_2_short">Grade 2</string>
+    <string name="bp_cat_grade_3">Very high (Grade 3)</string>
+    <string name="bp_cat_grade_3_short">Grade 3</string>
+
+    <string name="bp_target_default">Reference (adults): Optimal &lt; 120/80 · Normal &lt; 130/85 mmHg</string>
+    <string name="bp_target_minor">Note (%1$d yrs): Age- and height-dependent percentiles apply under 18.</string>
+    <string name="bp_target_adult">Target (%1$d yrs): Optimal &lt; 120/80 · Normal &lt; 130/85 mmHg</string>
+    <string name="bp_target_senior65">Age target (%1$d yrs): Systolic 130–139 (or &lt; 130 if well tolerated) · Diastolic &lt; 80 mmHg</string>
+    <string name="bp_target_senior80">Age target (%1$d yrs): Systolic 130–149 · Diastolic &lt; 80 mmHg</string>
+
+    <string name="bp_detail_minor">ESC/ESH adult scale (%1$s) – please use pediatric percentiles for age %2$d.</string>
+    <string name="bp_detail_low">Readings below 90/60 mmHg are considered low blood pressure.</string>
+    <string name="bp_detail_low_female_note"> Lower resting values are common in younger women and often harmless without symptoms.</string>
+    <string name="bp_detail_optimal">Optimal blood pressure range (&lt; 120/80 mmHg).</string>
+    <string name="bp_detail_normal">Normal, good blood pressure range (120–129 / 80–84 mmHg).</string>
+    <string name="bp_detail_high_normal">High-normal range (130–139 / 85–89 mmHg) – monitor regularly.</string>
+    <string name="bp_detail_high_normal_senior">High-normal on the general scale, but within the typical age target for %1$d years.</string>
+    <string name="bp_detail_grade_1">Mildly elevated blood pressure / Grade 1 hypertension (140–159 / 90–99 mmHg).</string>
+    <string name="bp_detail_grade_1_senior80">Mildly elevated on the general scale, often still within the tolerated target range at 80+ years.</string>
+    <string name="bp_detail_grade_2">Moderately elevated blood pressure / Grade 2 hypertension (160–179 / 100–109 mmHg) – consult a doctor.</string>
+    <string name="bp_detail_grade_3">Severely elevated blood pressure / Grade 3 hypertension (≥ 180/110 mmHg) – seek medical evaluation promptly.</string>
+
+    <!-- Notifications -->
+    <string name="notif_ch_service_name">Background service</string>
+    <string name="notif_ch_service_desc">Persistent notification while BP Sync waits for your monitor in the background</string>
+    <string name="notif_ch_new_device_name">New devices</string>
+    <string name="notif_ch_new_device_desc">Prompt asking whether to add a newly discovered blood pressure monitor</string>
+    <string name="notif_ch_result_name">Measurements</string>
+    <string name="notif_ch_result_desc">Result of automatic synchronization</string>
+    <string name="notif_ch_reminder_name">Measurement reminders</string>
+    <string name="notif_ch_reminder_desc">Daily reminder to measure your blood pressure</string>
+    <string name="notif_service_title">BP Sync is waiting for your monitor</string>
+    <string name="notif_new_device_title">New blood pressure monitor found</string>
+    <string name="notif_new_device_text">Add %1$s as a known device and sync?</string>
+    <string name="notif_reminder_morning_title">Morning measurement</string>
+    <string name="notif_reminder_evening_title">Evening measurement</string>
+    <string name="notif_reminder_body">Time to measure your blood pressure.</string>
+
+    <!-- BLE & Sync Status / Messages -->
+    <string name="ble_status_off">Automatic scan is off</string>
+    <string name="ble_status_bt_off">Bluetooth is turned off</string>
+    <string name="ble_status_no_scanner">Bluetooth LE scanner unavailable</string>
+    <string name="ble_status_scanning">Scanning for device… (take a measurement on your monitor)</string>
+    <string name="ble_status_scanning_manual">Scanning for blood pressure monitors…</string>
+    <string name="ble_status_scan_failed">Scan failed (code %1$d), retrying in 30 s…</string>
+    <string name="ble_status_new_device">New device found: %1$s. Please confirm.</string>
+    <string name="ble_status_perm_missing">Bluetooth permission missing</string>
+    <string name="ble_status_connecting">Device found, connecting…</string>
+    <string name="ble_status_connect_failed">Unable to connect</string>
+    <string name="ble_status_connect_timeout">Connection timed out, continuing scan…</string>
+    <string name="ble_status_connected">Connected, reading services…</string>
+    <string name="ble_status_disconnected">Disconnected, continuing scan…</string>
+    <string name="ble_status_transferred">Measurement transferred</string>
+    <string name="ble_status_no_data">No data from device, continuing scan…</string>
+    <string name="ble_status_no_new_records">No new measurements on device</string>
+    <string name="ble_status_no_bp_service">Device does not expose standard Blood Pressure Service (0x1810). Found services: %1$s</string>
+    <string name="ble_status_waiting_values">Waiting for measurements…</string>
+    <string name="ble_status_indicate_failed">Enabling data transfer failed (code %1$d)</string>
+    <string name="ble_status_value_received">Reading received: %1$d/%2$d</string>
+    <string name="ble_status_unknown_format">Reading received in unknown format</string>
+    <string name="ble_clock_not_supported">Cannot set clock: device has no writable time characteristic</string>
+    <string name="ble_clock_write_failed">Setting clock failed: write not possible</string>
+    <string name="ble_clock_set_ok">Monitor clock set to %1$s</string>
+    <string name="ble_clock_rejected">Monitor rejected setting the clock (code %1$d)</string>
+    <string name="ble_info_service">Service %1$s</string>
+    <string name="ble_info_prop_read">read</string>
+    <string name="ble_info_prop_write">write</string>
+    <string name="ble_info_prop_write_nr">write without response</string>
+    <string name="ble_info_prop_notify">notify</string>
+    <string name="ble_info_prop_indicate">indicate</string>
+    <string name="ble_info_clock_possible">Set clock: supported via %1$s</string>
+    <string name="ble_info_clock_none">Set clock: not supported</string>
+
+    <string name="msg_ble_permission_denied">Bluetooth permission was not granted</string>
+    <string name="msg_notif_permission_denied">Without notifications, service and sync alerts will not be shown.</string>
+    <string name="msg_service_start_failed">Background service could not start: %1$s</string>
+    <string name="msg_device_added">%1$s added as a known device</string>
+    <string name="msg_device_added_wait">%1$s added. Readings will sync as soon as the monitor transmits.</string>
+    <string name="msg_device_ignored">%1$s will be ignored.</string>
+    <string name="msg_older_waiting"> %1$d older measurement(s) waiting in the app for review.</string>
+    <string name="msg_older_received">%1$d older measurement(s) received – review times and import.</string>
+    <string name="msg_duplicate_reading">This measurement (%1$s) was already imported.</string>
+    <string name="msg_saved_and_synced">Measurement %1$s saved and synced with Health Connect.%2$s</string>
+    <string name="msg_saved_only">Measurement %1$s saved.%2$s</string>
+    <string name="msg_saved_hc_failed">Measurement %1$s saved. %2$s%3$s</string>
+    <string name="msg_saved_hc_not_ready">Measurement %1$s saved. Health Connect is not set up yet; it will sync later.%2$s</string>
+    <string name="msg_no_selection">No measurement selected</string>
+    <string name="msg_imported_and_synced">%1$d measurement(s) imported and synced with Health Connect</string>
+    <string name="msg_imported_hc_failed">%1$d measurement(s) imported. %2$s</string>
+    <string name="msg_imported_only">%1$d measurement(s) imported</string>
+    <string name="msg_hc_error">Health Connect error: %1$s</string>
+    <string name="msg_measurement_deleted">Measurement deleted</string>
+    <string name="msg_hc_perms_denied">Health Connect permissions were not granted</string>
+    <string name="msg_hc_synced_count">%1$d measurement(s) synced</string>
+    <string name="msg_hc_already_synced">Everything is already synced</string>
+    <string name="msg_hc_sync_disabled">Health Connect sync is disabled</string>
+    <string name="msg_hc_not_ready">Health Connect is not set up yet</string>
+    <string name="msg_csv_exported">CSV exported</string>
+    <string name="msg_export_failed">Export failed: %1$s</string>
+    <string name="msg_csv_empty">No valid measurements found in the CSV file</string>
+    <string name="msg_csv_import_failed">CSV import failed: %1$s</string>
+    <string name="msg_csv_imported_count">%1$d measurement(s) imported</string>
+    <string name="msg_csv_duplicates_count">%1$d already present</string>
+    <string name="msg_csv_invalid_count">%1$d invalid</string>
+    <string name="msg_csv_synced_suffix">synced with Health Connect</string>
+    <string name="msg_pdf_no_data">No measurements available for the doctor report</string>
+    <string name="msg_pdf_no_data_range">No measurements found in the selected time range</string>
+    <string name="msg_pdf_saved">Doctor report (PDF) saved</string>
+    <string name="msg_pdf_export_failed">PDF export failed: %1$s</string>
+    <string name="msg_pdf_create_failed">PDF creation failed: %1$s</string>
+    <string name="msg_file_open_failed">Could not open file</string>
+    <string name="msg_file_read_failed">Could not read file</string>
+
+    <!-- PDF Report -->
+    <string name="pdf_title">Blood Pressure Doctor Report</string>
+    <string name="pdf_subtitle">Period: %1$s – %2$s (%3$d measurements)   ·   Created %4$s</string>
+    <string name="pdf_patient_header">Patient Information</string>
+    <string name="pdf_patient_header_named">Patient Information – %1$s</string>
+    <string name="pdf_patient_line">Date of birth: %1$s   ·   Gender: %2$s   ·   Weight: %3$s</string>
+    <string name="pdf_patient_age_suffix"> (%1$d yrs)</string>
+    <string name="pdf_patient_med_none">None specified</string>
+    <string name="pdf_patient_med_line">Medication: %1$s   ·   %2$s</string>
+    <string name="pdf_summary_header">Summary</string>
+    <string name="pdf_summary_avg_bp">Avg Blood Pressure: %1$d/%2$d mmHg</string>
+    <string name="pdf_summary_morning">Morning: %1$d/%2$d (%3$d×)</string>
+    <string name="pdf_summary_evening">Evening: %1$d/%2$d (%3$d×)</string>
+    <string name="pdf_summary_7d">7-day Avg: %1$d/%2$d</string>
+    <string name="pdf_summary_pulse">Avg Pulse: %1$d bpm (%2$d–%3$d)</string>
+    <string name="pdf_summary_pulse_none">Pulse: –</string>
+    <string name="pdf_summary_weight">   ·   Avg Weight: %1$s</string>
+    <string name="pdf_summary_ranges">Sys: %1$d–%2$d · Dia: %3$d–%4$d mmHg   ·   %5$s%6$s</string>
+    <string name="pdf_summary_med_taken">Med. taken: %1$d/%2$d</string>
+    <string name="pdf_summary_irregular">Irregular pulse: %1$d</string>
+    <string name="pdf_chart_header">Blood Pressure &amp; Pulse Trend</string>
+    <string name="pdf_col_datetime">Date &amp; Time</string>
+    <string name="pdf_col_bp">mmHg</string>
+    <string name="pdf_col_pulse">Pulse</string>
+    <string name="pdf_col_weight">Weight</string>
+    <string name="pdf_col_category">Range</string>
+    <string name="pdf_col_med_note">Medication / Note</string>
+    <string name="pdf_footer">BP Sync · ESC/ESH classification · * = irregular pulse · ✓/✗ = medication taken</string>
+    <string name="pdf_page_number">Page %1$d / %2$d</string>
 </resources>

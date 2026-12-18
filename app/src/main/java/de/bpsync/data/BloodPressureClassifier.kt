@@ -1,5 +1,8 @@
 package de.bpsync.data
 
+import android.content.Context
+import androidx.annotation.StringRes
+import de.bpsync.R
 import java.time.LocalDate
 
 /**
@@ -8,16 +11,18 @@ import java.time.LocalDate
 enum class BpCategory(
     val label: String,
     val shortLabel: String,
+    @StringRes val labelRes: Int,
+    @StringRes val shortLabelRes: Int,
     val colorHex: Long,
     val scaleIndex: Int,
 ) {
-    LOW("Niedrig", "Niedrig", 0xFF1976D2, 0),
-    OPTIMAL("Optimal", "Optimal", 0xFF2E7D32, 1),
-    NORMAL("Normal (Gut)", "Normal", 0xFF558B2F, 2),
-    HIGH_NORMAL("Hochnormal", "Hochnormal", 0xFFF9A825, 3),
-    GRADE_1("Erhöht (Grad 1)", "Grad 1", 0xFFEF6C00, 4),
-    GRADE_2("Hoch (Grad 2)", "Grad 2", 0xFFD32F2F, 5),
-    GRADE_3("Sehr hoch (Grad 3)", "Grad 3", 0xFF8E0000, 6),
+    LOW("Niedrig", "Niedrig", R.string.bp_cat_low, R.string.bp_cat_low_short, 0xFF1976D2, 0),
+    OPTIMAL("Optimal", "Optimal", R.string.bp_cat_optimal, R.string.bp_cat_optimal_short, 0xFF2E7D32, 1),
+    NORMAL("Normal (Gut)", "Normal", R.string.bp_cat_normal, R.string.bp_cat_normal_short, 0xFF558B2F, 2),
+    HIGH_NORMAL("Hochnormal", "Hochnormal", R.string.bp_cat_high_normal, R.string.bp_cat_high_normal_short, 0xFFF9A825, 3),
+    GRADE_1("Erhöht (Grad 1)", "Grad 1", R.string.bp_cat_grade_1, R.string.bp_cat_grade_1_short, 0xFFEF6C00, 4),
+    GRADE_2("Hoch (Grad 2)", "Grad 2", R.string.bp_cat_grade_2, R.string.bp_cat_grade_2_short, 0xFFD32F2F, 5),
+    GRADE_3("Sehr hoch (Grad 3)", "Grad 3", R.string.bp_cat_grade_3, R.string.bp_cat_grade_3_short, 0xFF8E0000, 6),
 }
 
 data class BpAssessment(
@@ -107,6 +112,55 @@ object BloodPressureClassifier {
             detail = detail,
             targetSummary = target,
         )
+    }
+
+    fun localizedTargetSummary(context: Context, profile: UserProfile, today: LocalDate = LocalDate.now()): String {
+        val ctx = AppLocale.wrap(context)
+        val age = profile.ageYears(today)
+        return when {
+            age == null -> ctx.getString(R.string.bp_target_default)
+            age < 18 -> ctx.getString(R.string.bp_target_minor, age)
+            age < 65 -> ctx.getString(R.string.bp_target_adult, age)
+            age < 80 -> ctx.getString(R.string.bp_target_senior65, age)
+            else -> ctx.getString(R.string.bp_target_senior80, age)
+        }
+    }
+
+    fun localizedDetail(
+        context: Context,
+        assessment: BpAssessment,
+        profile: UserProfile,
+        today: LocalDate = LocalDate.now(),
+    ): String {
+        val ctx = AppLocale.wrap(context)
+        val age = profile.ageYears(today)
+        val cat = assessment.category
+        return when {
+            age != null && age < 18 -> ctx.getString(R.string.bp_detail_minor, ctx.getString(cat.labelRes), age)
+            cat == BpCategory.LOW -> buildString {
+                append(ctx.getString(R.string.bp_detail_low))
+                if (profile.gender == Gender.FEMALE && (age == null || age < 60)) {
+                    append(ctx.getString(R.string.bp_detail_low_female_note))
+                }
+            }
+            cat == BpCategory.OPTIMAL -> ctx.getString(R.string.bp_detail_optimal)
+            cat == BpCategory.NORMAL -> ctx.getString(R.string.bp_detail_normal)
+            cat == BpCategory.HIGH_NORMAL ->
+                if (age != null && age >= 65 && assessment.inAgeTarget) {
+                    ctx.getString(R.string.bp_detail_high_normal_senior, age)
+                } else {
+                    ctx.getString(R.string.bp_detail_high_normal)
+                }
+            cat == BpCategory.GRADE_1 ->
+                if (age != null && age >= 80 && assessment.inAgeTarget) {
+                    ctx.getString(R.string.bp_detail_grade_1_senior80)
+                } else {
+                    ctx.getString(R.string.bp_detail_grade_1)
+                }
+            cat == BpCategory.GRADE_2 -> ctx.getString(R.string.bp_detail_grade_2)
+            cat == BpCategory.GRADE_3 -> ctx.getString(R.string.bp_detail_grade_3)
+            else -> assessment.detail
+        }
     }
 
     private fun classifyEscEsh(systolic: Int, diastolic: Int): BpCategory {

@@ -1,5 +1,6 @@
 package de.bpsync.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -48,10 +49,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import de.bpsync.R
+import de.bpsync.data.AppLocale
 import de.bpsync.data.BloodPressureClassifier
 import de.bpsync.data.Measurement
 import de.bpsync.data.ReportStats
@@ -65,11 +70,11 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private enum class ChartRange(val label: String, val days: Long?) {
-    DAYS_7("7 Tage", 7),
-    DAYS_30("30 Tage", 30),
-    DAYS_90("90 Tage", 90),
-    ALL("Alle", null),
+private enum class ChartRange(@StringRes val labelRes: Int, val days: Long?) {
+    DAYS_7(R.string.chart_range_7d, 7),
+    DAYS_30(R.string.chart_range_30d, 30),
+    DAYS_90(R.string.chart_range_90d, 90),
+    ALL(R.string.chart_range_all, null),
 }
 
 private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
@@ -88,6 +93,7 @@ fun ChartScreen(
     userProfile: UserProfile,
     onBack: () -> Unit,
 ) {
+    val locale = AppLocale.activeLocale(LocalContext.current)
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var showPulse by remember { mutableStateOf(true) }
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -111,12 +117,12 @@ fun ChartScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Diagramm") },
+                title = { Text(stringResource(R.string.chart_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Zurück",
+                            contentDescription = stringResource(R.string.common_back),
                         )
                     }
                 },
@@ -135,7 +141,6 @@ fun ChartScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // ---------- Zeitraum & Optionen ----------
             item {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -145,7 +150,7 @@ fun ChartScreen(
                         FilterChip(
                             selected = range == r,
                             onClick = { range = r },
-                            label = { Text(r.label) },
+                            label = { Text(stringResource(r.labelRes)) },
                         )
                     }
                 }
@@ -155,16 +160,12 @@ fun ChartScreen(
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Keine Messungen", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "In diesem Zeitraum sind noch keine gespeicherten Messungen vorhanden.",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Text(stringResource(R.string.chart_empty_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.chart_empty_body), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             } else {
-                // ---------- Blutdruck- & Puls-Diagramm ----------
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -173,14 +174,14 @@ fun ChartScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "Blutdruckverlauf",
+                                    stringResource(R.string.chart_bp_title),
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 FilterChip(
                                     selected = showPulse,
                                     onClick = { showPulse = !showPulse },
-                                    label = { Text("Puls") },
+                                    label = { Text(stringResource(R.string.chart_pulse_chip)) },
                                 )
                             }
 
@@ -188,9 +189,9 @@ fun ChartScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                LegendItem(ColorSystolic, "Systolisch")
-                                LegendItem(ColorDiastolic, "Diastolisch")
-                                if (showPulse) LegendItem(ColorPulse, "Puls")
+                                LegendItem(ColorSystolic, stringResource(R.string.chart_legend_sys))
+                                LegendItem(ColorDiastolic, stringResource(R.string.chart_legend_dia))
+                                if (showPulse) LegendItem(ColorPulse, stringResource(R.string.chart_legend_pulse))
                             }
 
                             BpLineChart(
@@ -205,15 +206,15 @@ fun ChartScreen(
                                 HorizontalDivider()
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        "${formatMillis(m.measuredAt)} · ${assessment.category.label}",
+                                        "${formatMillis(m.measuredAt)} · ${stringResource(assessment.category.labelRes)}",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = Color(assessment.category.colorHex),
                                     )
                                     Text(
                                         "${m.systolic}/${m.diastolic} mmHg" +
-                                            (m.pulse?.let { " · Puls $it bpm" } ?: "") +
-                                            (m.weightKg?.let { " · ${String.format(Locale.GERMANY, "%.1f kg", it)}" } ?: "") +
-                                            if (m.medicationTaken) " · Med. ✓" else "",
+                                            (m.pulse?.let { stringResource(R.string.main_pulse_bpm_inline, it) } ?: "") +
+                                            (m.weightKg?.let { " · ${String.format(locale, "%.1f kg", it)}" } ?: "") +
+                                            if (m.medicationTaken) stringResource(R.string.main_med_taken_short) else "",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                     )
@@ -229,10 +230,10 @@ fun ChartScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    StatBlock("Messungen", "${stats.count}")
-                                    StatBlock("Ø Blutdruck", "${stats.avgSys}/${stats.avgDia}")
-                                    StatBlock("Min / Max Sys", "${stats.minSys} / ${stats.maxSys}")
-                                    stats.avgPulse?.let { StatBlock("Ø Puls", "$it") }
+                                    StatBlock(stringResource(R.string.chart_stat_count), "${stats.count}")
+                                    StatBlock(stringResource(R.string.chart_stat_avg_bp), "${stats.avgSys}/${stats.avgDia}")
+                                    StatBlock(stringResource(R.string.chart_stat_minmax_sys), "${stats.minSys} / ${stats.maxSys}")
+                                    stats.avgPulse?.let { StatBlock(stringResource(R.string.chart_stat_avg_pulse), "$it") }
                                 }
                                 HorizontalDivider()
                                 Row(
@@ -240,15 +241,15 @@ fun ChartScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     StatBlock(
-                                        "Ø Morgens",
+                                        stringResource(R.string.chart_stat_avg_morning),
                                         stats.morning?.let { "${it.avgSys}/${it.avgDia} (${it.count}×)" } ?: "–",
                                     )
                                     StatBlock(
-                                        "Ø Abends",
+                                        stringResource(R.string.chart_stat_avg_evening),
                                         stats.evening?.let { "${it.avgSys}/${it.avgDia} (${it.count}×)" } ?: "–",
                                     )
                                     StatBlock(
-                                        "7-Tage-Ø",
+                                        stringResource(R.string.chart_stat_avg_7d),
                                         stats.last7Days?.let { "${it.avgSys}/${it.avgDia}" } ?: "–",
                                     )
                                 }
@@ -257,14 +258,14 @@ fun ChartScreen(
                     }
                 }
 
-                // ---------- Gewichtsverlauf (wenn Gewichte vorhanden sind) ----------
                 if (withWeight.isNotEmpty()) {
                     item {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Gewichtsverlauf (kg)", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.chart_weight_title), style = MaterialTheme.typography.titleMedium)
                                 WeightLineChart(
                                     items = withWeight,
+                                    locale = locale,
                                     selectedId = selected?.id,
                                     onSelect = { selectedId = it.id },
                                 )
@@ -275,9 +276,9 @@ fun ChartScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    StatBlock("Ø Gewicht", String.format(Locale.GERMANY, "%.1f kg", avgW))
-                                    StatBlock("Min", String.format(Locale.GERMANY, "%.1f kg", weights.min()))
-                                    StatBlock("Max", String.format(Locale.GERMANY, "%.1f kg", weights.max()))
+                                    StatBlock(stringResource(R.string.chart_stat_avg_weight), String.format(locale, "%.1f kg", avgW))
+                                    StatBlock(stringResource(R.string.chart_stat_min), String.format(locale, "%.1f kg", weights.min()))
+                                    StatBlock(stringResource(R.string.chart_stat_max), String.format(locale, "%.1f kg", weights.max()))
                                 }
                             }
                         }
@@ -365,7 +366,6 @@ private fun BpLineChart(
 
         fun yFor(v: Float): Float = topPad + plotH * (1f - (v - minVal) / span)
 
-        // Horizontales Raster + Y-Achsen-Beschriftung
         val steps = 4
         for (i in 0..steps) {
             val value = minVal + (span * i / steps).roundToInt()
@@ -381,7 +381,6 @@ private fun BpLineChart(
             )
         }
 
-        // Richtlinien (120 optimal, 140/90 erhöht)
         val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
         for ((refVal, refColor) in listOf(120 to ColorGuideGood, 140 to ColorGuideHigh, 90 to ColorGuideHigh)) {
             if (refVal in minVal..maxVal) {
@@ -396,7 +395,6 @@ private fun BpLineChart(
             }
         }
 
-        // Vertikale Markierung der ausgewählten Messung
         val selIdx = items.indexOfFirst { it.id == selectedId }
         if (selIdx >= 0) {
             val sx = xForIndex(selIdx, items.size, leftPad, plotW)
@@ -450,7 +448,6 @@ private fun BpLineChart(
         drawSeries(items.map { it.diastolic }, ColorDiastolic)
         if (showPulse) drawSeries(items.map { it.pulse }, ColorPulse, dashed = true)
 
-        // X-Achsen-Daten (Anfang, Mitte, Ende)
         val labelIndices = when {
             items.size == 1 -> listOf(0)
             items.size == 2 -> listOf(0, 1)
@@ -470,6 +467,7 @@ private fun BpLineChart(
 @Composable
 private fun WeightLineChart(
     items: List<Measurement>,
+    locale: Locale,
     selectedId: Long?,
     onSelect: (Measurement) -> Unit,
 ) {
@@ -518,7 +516,7 @@ private fun WeightLineChart(
             val value = minW + span * i / steps
             val y = yFor(value)
             drawLine(gridColor, Offset(leftPad, y), Offset(leftPad + plotW, y), strokeWidth = 1.dp.toPx())
-            val text = String.format(Locale.GERMANY, "%.1f", value)
+            val text = String.format(locale, "%.1f", value)
             val measured = textMeasurer.measure(text, labelStyle)
             drawText(
                 measured,

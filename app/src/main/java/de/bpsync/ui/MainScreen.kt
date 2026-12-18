@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -77,6 +78,8 @@ import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.bpsync.R
+import de.bpsync.data.AppLocale
 import de.bpsync.data.BloodPressureClassifier
 import de.bpsync.data.BpAssessment
 import de.bpsync.data.BpCategory
@@ -102,6 +105,7 @@ private val blePermissions: Array<String> =
 @Composable
 fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     val context = LocalContext.current
+    val locale = AppLocale.activeLocale(context)
     val measurements by vm.measurements.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val ble by vm.bleState.collectAsStateWithLifecycle()
@@ -117,6 +121,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
     val userProfile by vm.userProfile.collectAsStateWithLifecycle()
+    var currentLanguage by remember { mutableStateOf(AppLocale.current(context)) }
     var showMenu by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
     LaunchedEffect(openSettingsNonce) {
@@ -146,7 +151,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
         if (result.values.all { it }) afterBlePermission?.invoke()
-        else vm.showMessage("Bluetooth-Berechtigung wurde nicht erteilt")
+        else vm.showMessage(context.getString(R.string.msg_ble_permission_denied))
         afterBlePermission = null
     }
 
@@ -161,7 +166,6 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
         }
     }
 
-    // Benachrichtigungen (Android 13+) und Akku-Optimierung.
     var notificationsEnabled by remember { mutableStateOf(Notifications.canPost(context)) }
     var batteryOptimizationIgnored by remember { mutableStateOf(isBatteryOptimizationIgnored(context)) }
     var openSettingsIfDenied by remember { mutableStateOf(false) }
@@ -177,9 +181,9 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
             val canAskAgain = Build.VERSION.SDK_INT >= 33 && activity != null &&
                 ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
             if (!canAskAgain) openNotificationSettings(context)
-            else vm.showMessage("Ohne Benachrichtigungen werden Dienst- und Messmeldungen nicht angezeigt.")
+            else vm.showMessage(context.getString(R.string.msg_notif_permission_denied))
         } else {
-            vm.showMessage("Ohne Benachrichtigungen werden Dienst- und Messmeldungen nicht angezeigt.")
+            vm.showMessage(context.getString(R.string.msg_notif_permission_denied))
         }
         openSettingsIfDenied = false
         afterNotifPermission?.invoke()
@@ -198,11 +202,10 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
         }
     }
 
-    // Beim Fortsetzen: Suche starten (bei sichtbarer App, wenn der Schalter an ist) und den
-    // Hintergrunddienst bei Bedarf starten. Beim Pausieren läuft nur noch der Dienst weiter.
     LifecycleResumeEffect(Unit) {
         notificationsEnabled = Notifications.canPost(context)
         batteryOptimizationIgnored = isBatteryOptimizationIgnored(context)
+        currentLanguage = AppLocale.current(context)
         withBle { vm.onForeground() }
         onPauseOrDispose { vm.onBackground() }
     }
@@ -260,6 +263,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
         }
         AppScreen.SETTINGS -> {
             SettingsScreen(
+                currentLanguage = currentLanguage,
                 userProfile = userProfile,
                 known = known,
                 ble = ble,
@@ -275,6 +279,10 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                 reminders = reminders,
                 snackbar = snackbar,
                 onBack = { screen = AppScreen.MAIN },
+                onLanguageChange = { lang ->
+                    currentLanguage = lang
+                    vm.onLanguageChanged(lang, context.findActivity())
+                },
                 onNameChange = { vm.setName(it) },
                 onBirthDateChange = { vm.setBirthDate(it) },
                 onGenderChange = { vm.setGender(it) },
@@ -309,13 +317,13 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text("BP Sync") },
+                        title = { Text(stringResource(R.string.app_name)) },
                         actions = {
                             Box {
                                 IconButton(onClick = { showMenu = true }) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
-                                        contentDescription = "Menü",
+                                        contentDescription = stringResource(R.string.common_menu),
                                     )
                                 }
                                 DropdownMenu(
@@ -323,39 +331,39 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                                     onDismissRequest = { showMenu = false },
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("Diagramm") },
+                                        text = { Text(stringResource(R.string.menu_chart)) },
                                         onClick = {
                                             showMenu = false
                                             screen = AppScreen.CHART
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Arztbericht (PDF)") },
+                                        text = { Text(stringResource(R.string.menu_pdf_report)) },
                                         onClick = {
                                             showMenu = false
                                             if (measurements.isEmpty()) {
-                                                vm.showMessage("Keine Messungen für den Arztbericht vorhanden")
+                                                vm.showMessage(context.getString(R.string.msg_pdf_no_data))
                                             } else {
                                                 showPdfDialog = true
                                             }
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Einstellungen") },
+                                        text = { Text(stringResource(R.string.menu_settings)) },
                                         onClick = {
                                             showMenu = false
                                             screen = AppScreen.SETTINGS
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("CSV-Export") },
+                                        text = { Text(stringResource(R.string.menu_csv_export)) },
                                         onClick = {
                                             showMenu = false
                                             exportLauncher.launch("blutdruck_${LocalDate.now()}.csv")
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("CSV-Import") },
+                                        text = { Text(stringResource(R.string.menu_csv_import)) },
                                         onClick = {
                                             showMenu = false
                                             importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
@@ -366,303 +374,327 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                         },
                     )
                 },
-            snackbarHost = { SnackbarHost(snackbar) },
-            floatingActionButton = {
-                FloatingActionButton(onClick = { showManualDialog = true }) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Messung manuell hinzufügen",
-                    )
-                }
-            },
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .consumeWindowInsets(padding),
-                contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + 88.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // ---------- Status & Modus ----------
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Blutdruckmessgerät", style = MaterialTheme.typography.titleMedium)
-                            if (known.isEmpty()) {
-                                Text("Noch kein bekanntes Gerät.")
-                                OutlinedButton(onClick = {
-                                    withBle { vm.startScan(); showScan = true }
-                                }) { Text("Gerät manuell auswählen") }
-                            } else {
-                                Text(
-                                    known.joinToString(", ") { it.name ?: it.address },
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                            }
-                            Text(ble.status, style = MaterialTheme.typography.bodySmall)
-                            ble.batteryPercent?.let { pct ->
-                                val low = pct < 20
-                                Text(
-                                    "Akku Messgerät: $pct %" + if (low) " – Batterie bald wechseln" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (ble.clockStatus.isNotEmpty()) {
-                                Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (serviceEnabled && !notificationsEnabled) {
-                                Text(
-                                    "Benachrichtigungen sind deaktiviert – Hintergrunddienst-Meldungen werden ausgeblendet.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                OutlinedButton(onClick = { requestNotificationsFromButton() }) {
-                                    Text("Benachrichtigungen erlauben")
+                snackbarHost = { SnackbarHost(snackbar) },
+                floatingActionButton = {
+                    FloatingActionButton(onClick = { showManualDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.main_fab_add_manual),
+                        )
+                    }
+                },
+            ) { padding ->
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .consumeWindowInsets(padding),
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp,
+                        bottom = padding.calculateBottomPadding() + 88.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // ---------- Status ----------
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.main_device_title), style = MaterialTheme.typography.titleMedium)
+                                if (known.isEmpty()) {
+                                    Text(stringResource(R.string.main_no_known_device))
+                                    OutlinedButton(onClick = {
+                                        withBle { vm.startScan(); showScan = true }
+                                    }) { Text(stringResource(R.string.main_select_device_manual)) }
+                                } else {
+                                    Text(
+                                        known.joinToString(", ") { it.name ?: it.address },
+                                        style = MaterialTheme.typography.titleSmall,
+                                    )
+                                }
+                                Text(ble.status, style = MaterialTheme.typography.bodySmall)
+                                ble.batteryPercent?.let { pct ->
+                                    val low = pct < 20
+                                    Text(
+                                        stringResource(R.string.main_battery_level, pct) +
+                                            if (low) stringResource(R.string.main_battery_low_suffix) else "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (ble.clockStatus.isNotEmpty()) {
+                                    Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (serviceEnabled && !notificationsEnabled) {
+                                    Text(
+                                        stringResource(R.string.main_notif_disabled_short),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                    OutlinedButton(onClick = { requestNotificationsFromButton() }) {
+                                        Text(stringResource(R.string.main_allow_notifications))
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // ---------- Health Connect (nur Statusanzeige) ----------
-                item {
-                    val syncedTypes = buildList {
-                        if (writeBp) add("Blutdruck")
-                        if (writePulse) add("Puls")
-                        if (writeWeight) add("Gewicht")
-                    }
-                    val hcSummary = when {
-                        hcState == HcState.CHECKING -> "Prüfe …"
-                        hcState == HcState.UNAVAILABLE -> "Nicht verfügbar"
-                        hcState == HcState.UPDATE_REQUIRED -> "Nicht aktiv (Update in den Einstellungen erforderlich)"
-                        syncedTypes.isEmpty() -> "Synchronisation deaktiviert"
-                        hcState == HcState.NEEDS_PERMISSION ->
-                            "Nicht aktiv – Berechtigungen in den Einstellungen erteilen (${syncedTypes.joinToString(", ")})"
-                        else -> "Aktiv: ${syncedTypes.joinToString(", ")}"
-                    }
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Health Connect", style = MaterialTheme.typography.titleMedium)
-                            Text(hcSummary, style = MaterialTheme.typography.bodyMedium)
+                    // ---------- Health Connect (nur Statusanzeige) ----------
+                    item {
+                        val syncedTypes = buildList {
+                            if (writeBp) add(stringResource(R.string.main_hc_type_bp))
+                            if (writePulse) add(stringResource(R.string.main_hc_type_pulse))
+                            if (writeWeight) add(stringResource(R.string.main_hc_type_weight))
+                        }
+                        val hcSummary = when {
+                            hcState == HcState.CHECKING -> stringResource(R.string.common_checking)
+                            hcState == HcState.UNAVAILABLE -> stringResource(R.string.main_hc_unavailable)
+                            hcState == HcState.UPDATE_REQUIRED -> stringResource(R.string.main_hc_update_required)
+                            syncedTypes.isEmpty() -> stringResource(R.string.main_hc_disabled)
+                            hcState == HcState.NEEDS_PERMISSION ->
+                                stringResource(R.string.main_hc_needs_permission, syncedTypes.joinToString(", "))
+                            else -> stringResource(R.string.main_hc_active, syncedTypes.joinToString(", "))
+                        }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(R.string.main_hc_title), style = MaterialTheme.typography.titleMedium)
+                                Text(hcSummary, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
-                }
 
-                // ---------- Aktuelle Einordnung (letzte Messung) ----------
-                measurements.firstOrNull()?.let { latest ->
-                    val assessment = BloodPressureClassifier.assess(
-                        latest.systolic,
-                        latest.diastolic,
-                        userProfile,
-                    )
-                    item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
+                    // ---------- Aktuelle Einordnung (letzte Messung) ----------
+                    measurements.firstOrNull()?.let { latest ->
+                        val assessment = BloodPressureClassifier.assess(
+                            latest.systolic,
+                            latest.diastolic,
+                            userProfile,
+                        )
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.main_current_assessment),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        BpIndicatorBadge(assessment, fullLabel = true)
+                                    }
                                     Text(
-                                        "Aktuelle Einordnung",
-                                        modifier = Modifier.weight(1f),
+                                        "${latest.systolic}/${latest.diastolic} mmHg" +
+                                            (latest.pulse?.let { stringResource(R.string.main_pulse_inline, it) } ?: "") +
+                                            " (${formatMillis(latest.measuredAt)})",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    BpScaleBar(assessment.category)
+                                    Text(
+                                        BloodPressureClassifier.localizedDetail(context, assessment, userProfile),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Text(
+                                        BloodPressureClassifier.localizedTargetSummary(context, userProfile),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                    HorizontalDivider()
+                                    WeightStepperRow(
+                                        weightKg = latest.weightKg ?: userProfile.weightKg,
+                                        locale = locale,
+                                        onDecrease = { vm.stepMeasurementWeight(latest, -1) },
+                                        onIncrease = { vm.stepMeasurementWeight(latest, +1) },
+                                    )
+                                    val latestMed = latest.medication
+                                        ?: userProfile.medication.trim().takeIf { it.isNotEmpty() }
+                                    if (latestMed != null) {
+                                        MedicationTakenRow(
+                                            medication = latestMed,
+                                            taken = latest.medicationTaken,
+                                            onTakenChange = { vm.setMeasurementMedicationTaken(latest, it) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------- Ältere Messungen (Tabelle zum Prüfen & Übernehmen) ----------
+                    if (pending.isNotEmpty()) {
+                        val selectedCount = pending.count { it.selected }
+                        val allSelected = selectedCount == pending.size
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        stringResource(R.string.main_older_title, pending.size),
                                         style = MaterialTheme.typography.titleMedium,
                                     )
-                                    BpIndicatorBadge(assessment, fullLabel = true)
-                                }
-                                Text(
-                                    "${latest.systolic}/${latest.diastolic} mmHg" +
-                                        (latest.pulse?.let { " · Puls $it" } ?: "") +
-                                        " (${formatMillis(latest.measuredAt)})",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                BpScaleBar(assessment.category)
-                                Text(assessment.detail, style = MaterialTheme.typography.bodySmall)
-                                Text(assessment.targetSummary, style = MaterialTheme.typography.labelSmall)
-                                HorizontalDivider()
-                                WeightStepperRow(
-                                    weightKg = latest.weightKg ?: userProfile.weightKg,
-                                    onDecrease = { vm.stepMeasurementWeight(latest, -1) },
-                                    onIncrease = { vm.stepMeasurementWeight(latest, +1) },
-                                )
-                                val latestMed = latest.medication
-                                    ?: userProfile.medication.trim().takeIf { it.isNotEmpty() }
-                                if (latestMed != null) {
-                                    MedicationTakenRow(
-                                        medication = latestMed,
-                                        taken = latest.medicationTaken,
-                                        onTakenChange = { vm.setMeasurementMedicationTaken(latest, it) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ---------- Ältere Messungen (Tabelle zum Prüfen & Übernehmen) ----------
-                if (pending.isNotEmpty()) {
-                    val selectedCount = pending.count { it.selected }
-                    val allSelected = selectedCount == pending.size
-                    item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "Ältere Messungen übernehmen (${pending.size})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    "Tippe auf Datum/Uhrzeit einer Zeile zum Ändern und wähle aus, welche Messungen übernommen werden sollen.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Checkbox(
-                                        checked = allSelected,
-                                        onCheckedChange = { vm.toggleAllPending(it) },
-                                    )
                                     Text(
-                                        "Messwert",
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        "Datum & Uhrzeit",
-                                        modifier = Modifier.weight(1.3f),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                                HorizontalDivider()
-                                pending.forEach { item ->
-                                    val itemAssessment = BloodPressureClassifier.assess(
-                                        item.raw.systolic,
-                                        item.raw.diastolic,
-                                        userProfile,
+                                        stringResource(R.string.main_older_hint),
+                                        style = MaterialTheme.typography.bodySmall,
                                     )
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Checkbox(
-                                            checked = item.selected,
-                                            onCheckedChange = { vm.togglePending(item.key) },
+                                            checked = allSelected,
+                                            onCheckedChange = { vm.toggleAllPending(it) },
                                         )
-                                        Column(Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Box(
-                                                    Modifier
-                                                        .size(8.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color(itemAssessment.category.colorHex)),
-                                                )
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(
-                                                    "${item.raw.systolic}/${item.raw.diastolic}",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                )
-                                            }
-                                            item.raw.pulse?.let {
-                                                Text("Puls $it", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1.3f)
-                                                .clickable { editPending = item }
-                                                .padding(vertical = 4.dp),
-                                        ) {
-                                            Text(
-                                                formatMillis(item.measuredAt),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                            item.raw.deviceTime?.let {
-                                                Text(
-                                                    "Gerät: ${it.format(dateTimeFormat)}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            stringResource(R.string.main_older_col_value),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            stringResource(R.string.main_older_col_datetime),
+                                            modifier = Modifier.weight(1.3f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
                                     }
                                     HorizontalDivider()
-                                }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    OutlinedButton(onClick = { vm.shiftAllPending(-DAY) }) { Text("−1 Tag") }
-                                    OutlinedButton(onClick = { vm.shiftAllPending(-HOUR) }) { Text("−1 Std") }
-                                    OutlinedButton(onClick = { vm.shiftAllPending(HOUR) }) { Text("+1 Std") }
-                                    OutlinedButton(onClick = { vm.shiftAllPending(DAY) }) { Text("+1 Tag") }
-                                    TextButton(onClick = { vm.setAllPendingToNow() }) { Text("Alle auf jetzt") }
-                                }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Button(
-                                        onClick = { vm.commitPending() },
-                                        enabled = selectedCount > 0,
-                                    ) { Text("Übernehmen ($selectedCount)") }
-                                    OutlinedButton(onClick = { vm.discardPending() }) { Text("Verwerfen") }
+                                    pending.forEach { item ->
+                                        val itemAssessment = BloodPressureClassifier.assess(
+                                            item.raw.systolic,
+                                            item.raw.diastolic,
+                                            userProfile,
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = item.selected,
+                                                onCheckedChange = { vm.togglePending(item.key) },
+                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Box(
+                                                        Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(itemAssessment.category.colorHex)),
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        "${item.raw.systolic}/${item.raw.diastolic}",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                    )
+                                                }
+                                                item.raw.pulse?.let {
+                                                    Text(
+                                                        stringResource(R.string.main_older_pulse_sub, it),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                    )
+                                                }
+                                            }
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1.3f)
+                                                    .clickable { editPending = item }
+                                                    .padding(vertical = 4.dp),
+                                            ) {
+                                                Text(
+                                                    formatMillis(item.measuredAt),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                                item.raw.deviceTime?.let {
+                                                    Text(
+                                                        stringResource(R.string.main_older_device_time, it.format(dateTimeFormat)),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        HorizontalDivider()
+                                    }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        OutlinedButton(onClick = { vm.shiftAllPending(-DAY) }) {
+                                            Text(stringResource(R.string.main_shift_minus_day))
+                                        }
+                                        OutlinedButton(onClick = { vm.shiftAllPending(-HOUR) }) {
+                                            Text(stringResource(R.string.main_shift_minus_hour))
+                                        }
+                                        OutlinedButton(onClick = { vm.shiftAllPending(HOUR) }) {
+                                            Text(stringResource(R.string.main_shift_plus_hour))
+                                        }
+                                        OutlinedButton(onClick = { vm.shiftAllPending(DAY) }) {
+                                            Text(stringResource(R.string.main_shift_plus_day))
+                                        }
+                                        TextButton(onClick = { vm.setAllPendingToNow() }) {
+                                            Text(stringResource(R.string.main_shift_all_now))
+                                        }
+                                    }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Button(
+                                            onClick = { vm.commitPending() },
+                                            enabled = selectedCount > 0,
+                                        ) { Text(stringResource(R.string.main_import_selected, selectedCount)) }
+                                        OutlinedButton(onClick = { vm.discardPending() }) {
+                                            Text(stringResource(R.string.common_discard))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-            // ---------- Gespeicherte Messungen ----------
-            item {
-                Text(
-                    "Gespeicherte Messungen (${measurements.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            items(measurements, key = { it.id }) { m ->
-                val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { editMeasurementId = m.id }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
+                    // ---------- Gespeicherte Messungen ----------
+                    item {
                         Text(
-                            "${m.systolic}/${m.diastolic} mmHg" + (m.pulse?.let { " · Puls $it" } ?: ""),
-                            style = MaterialTheme.typography.titleSmall,
+                            stringResource(R.string.main_saved_measurements, measurements.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 8.dp),
                         )
-                        Text(
-                            formatMillis(m.measuredAt) +
-                                (m.weightKg?.let { " · ${formatWeight(it)}" } ?: "") +
-                                if (m.medicationTaken) " · Med. ✓" else "",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        m.note?.let { n ->
-                            Text(n, style = MaterialTheme.typography.labelSmall)
-                        }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        BpIndicatorBadge(assessment, fullLabel = false)
-                        Text(
-                            if (m.syncedToHc) "✓ HC" else "· offen",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                    items(measurements, key = { it.id }) { m ->
+                        val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { editMeasurementId = m.id }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${m.systolic}/${m.diastolic} mmHg" +
+                                        (m.pulse?.let { stringResource(R.string.main_pulse_inline, it) } ?: ""),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    formatMillis(m.measuredAt) +
+                                        (m.weightKg?.let { " · ${formatWeight(it, locale)}" } ?: "") +
+                                        if (m.medicationTaken) stringResource(R.string.main_med_taken_short) else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                m.note?.let { n ->
+                                    Text(n, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                BpIndicatorBadge(assessment, fullLabel = false)
+                                Text(
+                                    stringResource(if (m.syncedToHc) R.string.main_synced_hc else R.string.main_pending_hc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                        HorizontalDivider()
                     }
                 }
-                HorizontalDivider()
             }
-        }
-    }
         }
     }
 
@@ -670,30 +702,35 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     pendingNew?.let { d ->
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("Neues Blutdruckgerät gefunden") },
+            title = { Text(stringResource(R.string.dialog_new_device_title)) },
             text = {
                 Text(
-                    "${d.name ?: "Unbekannt"} (${d.address})\n\nAls bekanntes Gerät hinzufügen? " +
-                        "Erst danach wird synchronisiert.",
+                    stringResource(
+                        R.string.dialog_new_device_body,
+                        d.name ?: stringResource(R.string.common_unknown),
+                        d.address,
+                    ),
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.answerNewDevice(true) }) { Text("Hinzufügen") } },
-            dismissButton = { TextButton(onClick = { vm.answerNewDevice(false) }) { Text("Ignorieren") } },
+            confirmButton = {
+                TextButton(onClick = { vm.answerNewDevice(true) }) { Text(stringResource(R.string.common_add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.answerNewDevice(false) }) { Text(stringResource(R.string.common_ignore)) }
+            },
         )
     }
 
     if (showScan) {
         AlertDialog(
             onDismissRequest = { vm.stopScan(); showScan = false },
-            title = { Text(if (ble.scanning) "Suche läuft …" else "Gerät auswählen") },
+            title = {
+                Text(stringResource(if (ble.scanning) R.string.dialog_scan_running else R.string.dialog_scan_select))
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (ble.found.isEmpty()) {
-                        Text(
-                            "Noch nichts gefunden. Das Gerät sendet erst nach einer abgeschlossenen Messung: " +
-                                "lass dieses Fenster offen und führe eine Messung durch.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Text(stringResource(R.string.dialog_scan_empty), style = MaterialTheme.typography.bodySmall)
                     }
                     ble.found.forEach { d ->
                         Column(
@@ -705,9 +742,12 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                                 }
                                 .padding(vertical = 8.dp),
                         ) {
-                            Text(d.name ?: "Unbekannt", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                d.address + if (d.bonded) " · gekoppelt" else "",
+                                d.name ?: stringResource(R.string.common_unknown),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                d.address + if (d.bonded) stringResource(R.string.dialog_scan_bonded_suffix) else "",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -716,17 +756,17 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { withBle { vm.startScan() } }) { Text("Neu suchen") }
+                TextButton(onClick = { withBle { vm.startScan() } }) { Text(stringResource(R.string.dialog_scan_retry)) }
             },
             dismissButton = {
-                TextButton(onClick = { vm.stopScan(); showScan = false }) { Text("Schließen") }
+                TextButton(onClick = { vm.stopScan(); showScan = false }) { Text(stringResource(R.string.common_close)) }
             },
         )
     }
 
     editPending?.let { item ->
         DateTimeDialog(
-            title = "Datum & Uhrzeit",
+            title = stringResource(R.string.dialog_datetime_title),
             initialMillis = item.measuredAt,
             offerShiftOthers = pending.size > 1,
             onConfirm = { millis, shift ->
@@ -753,10 +793,12 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                     val share = Intent(Intent.ACTION_SEND).apply {
                         type = "application/pdf"
                         putExtra(Intent.EXTRA_STREAM, uri)
-                        putExtra(Intent.EXTRA_SUBJECT, "Blutdruck-Arztbericht")
+                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.dialog_pdf_share_subject))
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    context.startActivity(Intent.createChooser(share, "Arztbericht teilen"))
+                    context.startActivity(
+                        Intent.createChooser(share, context.getString(R.string.dialog_pdf_share_chooser)),
+                    )
                 }
             },
             onDismiss = { showPdfDialog = false },
@@ -778,6 +820,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     editMeasurementId?.let { id -> measurements.firstOrNull { it.id == id } }?.let { m ->
         val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
         var noteInput by remember(m.id) { mutableStateOf(m.note.orEmpty()) }
+        val pulseVal = m.pulse?.let { stringResource(R.string.dialog_detail_pulse_bpm, it) } ?: "–"
         AlertDialog(
             onDismissRequest = {
                 if (noteInput != m.note.orEmpty()) vm.updateNote(m, noteInput)
@@ -790,18 +833,25 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        "Puls: " + (m.pulse?.let { "$it bpm" } ?: "–") +
-                            if (m.irregularPulse) " (unregelmäßig)" else "",
+                        stringResource(R.string.dialog_detail_pulse, pulseVal) +
+                            if (m.irregularPulse) stringResource(R.string.dialog_detail_irregular_suffix) else "",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                     )
                     BpIndicatorBadge(assessment, fullLabel = true)
                     BpScaleBar(assessment.category)
-                    Text(assessment.detail, style = MaterialTheme.typography.bodySmall)
-                    Text(assessment.targetSummary, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        BloodPressureClassifier.localizedDetail(context, assessment, userProfile),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        BloodPressureClassifier.localizedTargetSummary(context, userProfile),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                     HorizontalDivider()
                     WeightStepperRow(
                         weightKg = m.weightKg ?: userProfile.weightKg,
+                        locale = locale,
                         onDecrease = { vm.stepMeasurementWeight(m, -1) },
                         onIncrease = { vm.stepMeasurementWeight(m, +1) },
                     )
@@ -816,34 +866,39 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                     OutlinedTextField(
                         value = noteInput,
                         onValueChange = { noteInput = it },
-                        label = { Text("Notiz") },
-                        placeholder = { Text("z. B. nach Sport, linker Arm") },
+                        label = { Text(stringResource(R.string.dialog_detail_note_label)) },
+                        placeholder = { Text(stringResource(R.string.dialog_detail_note_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     HorizontalDivider()
                     Text(formatMillis(m.measuredAt))
-                    Text("Quelle: ${m.source}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.dialog_detail_source, m.source), style = MaterialTheme.typography.bodySmall)
                     m.deviceTime?.let {
-                        Text("Gerätezeit: ${formatMillis(it)}", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.dialog_detail_device_time, formatMillis(it)),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { deleteMeasurement = m; editMeasurementId = null }) { Text("Löschen") }
+                TextButton(onClick = { deleteMeasurement = m; editMeasurementId = null }) {
+                    Text(stringResource(R.string.common_delete))
+                }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         if (noteInput != m.note.orEmpty()) vm.updateNote(m, noteInput)
                         editMeasurementId = null
-                    }) { Text("Schließen") }
+                    }) { Text(stringResource(R.string.common_close)) }
                     TextButton(onClick = {
                         if (noteInput != m.note.orEmpty()) vm.updateNote(m, noteInput)
                         val target = m
                         editMeasurementId = null
                         timeEditTarget = target
-                    }) { Text("Zeit ändern") }
+                    }) { Text(stringResource(R.string.dialog_detail_edit_time)) }
                 }
             },
         )
@@ -851,7 +906,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
 
     timeEditTarget?.let { m ->
         DateTimeDialog(
-            title = "Datum & Uhrzeit ändern",
+            title = stringResource(R.string.dialog_datetime_edit_title),
             initialMillis = m.measuredAt,
             offerShiftOthers = false,
             onConfirm = { millis, _ ->
@@ -865,12 +920,18 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     deleteMeasurement?.let { m ->
         AlertDialog(
             onDismissRequest = { deleteMeasurement = null },
-            title = { Text("Messung löschen?") },
-            text = { Text("${m.systolic}/${m.diastolic} mmHg vom ${formatMillis(m.measuredAt)} wird auch aus Health Connect entfernt.") },
-            confirmButton = {
-                TextButton(onClick = { vm.delete(m); deleteMeasurement = null }) { Text("Löschen") }
+            title = { Text(stringResource(R.string.dialog_delete_title)) },
+            text = {
+                Text(stringResource(R.string.dialog_delete_body, m.systolic, m.diastolic, formatMillis(m.measuredAt)))
             },
-            dismissButton = { TextButton(onClick = { deleteMeasurement = null }) { Text("Abbrechen") } },
+            confirmButton = {
+                TextButton(onClick = { vm.delete(m); deleteMeasurement = null }) {
+                    Text(stringResource(R.string.common_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteMeasurement = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
         )
     }
 }
@@ -893,7 +954,9 @@ private fun BpIndicatorBadge(assessment: BpAssessment, fullLabel: Boolean) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = if (fullLabel) assessment.category.label else assessment.category.shortLabel,
+            text = stringResource(
+                if (fullLabel) assessment.category.labelRes else assessment.category.shortLabelRes,
+            ),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = color,
@@ -921,12 +984,13 @@ private fun BpScaleBar(active: BpCategory) {
     }
 }
 
-private fun formatWeight(weightKg: Float): String =
-    String.format(Locale.GERMANY, "%.1f kg", weightKg)
+private fun formatWeight(weightKg: Float, locale: Locale): String =
+    String.format(locale, "%.1f kg", weightKg)
 
 @Composable
 private fun WeightStepperRow(
     weightKg: Float?,
+    locale: Locale,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
 ) {
@@ -936,9 +1000,9 @@ private fun WeightStepperRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Gewicht", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.main_weight_label), style = MaterialTheme.typography.labelMedium)
             Text(
-                weightKg?.let(::formatWeight) ?: "Nicht gesetzt",
+                weightKg?.let { formatWeight(it, locale) } ?: stringResource(R.string.common_not_set),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -946,11 +1010,11 @@ private fun WeightStepperRow(
         OutlinedButton(
             onClick = onDecrease,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        ) { Text("−0,1") }
+        ) { Text(stringResource(R.string.main_weight_minus)) }
         OutlinedButton(
             onClick = onIncrease,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        ) { Text("+0,1") }
+        ) { Text(stringResource(R.string.main_weight_plus)) }
     }
 }
 
@@ -971,7 +1035,7 @@ private fun MedicationTakenRow(
             onCheckedChange = onTakenChange,
         )
         Column(Modifier.weight(1f)) {
-            Text("Medikament eingenommen", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.main_med_taken_checkbox), style = MaterialTheme.typography.bodyMedium)
             Text(medication, style = MaterialTheme.typography.bodySmall)
         }
     }

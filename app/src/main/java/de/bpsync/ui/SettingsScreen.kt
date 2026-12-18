@@ -48,11 +48,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import de.bpsync.R
 import de.bpsync.ble.BleUiState
 import de.bpsync.ble.FoundDevice
+import de.bpsync.data.AppLanguage
+import de.bpsync.data.AppLocale
 import de.bpsync.data.BloodPressureClassifier
 import de.bpsync.data.Gender
 import de.bpsync.data.UserProfile
@@ -61,13 +66,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private val birthDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    currentLanguage: AppLanguage,
     userProfile: UserProfile,
     known: List<FoundDevice>,
     ble: BleUiState,
@@ -83,6 +88,7 @@ fun SettingsScreen(
     reminders: ReminderSettings,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
     onNameChange: (String) -> Unit,
     onBirthDateChange: (LocalDate?) -> Unit,
     onGenderChange: (Gender) -> Unit,
@@ -104,14 +110,16 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
     onRemindersChange: (ReminderSettings) -> Unit,
 ) {
+    val context = LocalContext.current
+    val locale = AppLocale.activeLocale(context)
     var showInfo by remember { mutableStateOf(false) }
     var showBirthDatePicker by remember { mutableStateOf(false) }
     var editingMorningReminder by remember { mutableStateOf<Boolean?>(null) }
-    var weightText by remember(userProfile.weightKg) {
+    var weightText by remember(userProfile.weightKg, locale) {
         mutableStateOf(
             userProfile.weightKg?.let { w ->
                 if (w % 1f == 0f) w.toInt().toString()
-                else String.format(Locale.GERMANY, "%.1f", w)
+                else String.format(locale, "%.1f", w)
             }.orEmpty(),
         )
     }
@@ -119,12 +127,12 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Einstellungen") },
+                title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Zurück",
+                            contentDescription = stringResource(R.string.common_back),
                         )
                     }
                 },
@@ -145,24 +153,50 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // ---------- Sprache / Language ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.settings_language_title), style = MaterialTheme.typography.titleMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            val langOptions = listOf(
+                                AppLanguage.SYSTEM to R.string.settings_language_system,
+                                AppLanguage.GERMAN to R.string.settings_language_de,
+                                AppLanguage.ENGLISH to R.string.settings_language_en,
+                            )
+                            langOptions.forEach { (lang, labelRes) ->
+                                FilterChip(
+                                    selected = currentLanguage == lang,
+                                    onClick = { onLanguageChange(lang) },
+                                    label = { Text(stringResource(labelRes)) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---------- Persönliche Daten ----------
             item {
                 val age = userProfile.ageYears()
+                val birthFormatted = userProfile.birthDate?.let { d ->
+                    d.format(birthDateFormat) + if (age != null) stringResource(R.string.settings_profile_age_suffix, age) else ""
+                } ?: stringResource(R.string.common_not_specified)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Persönliche Daten", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.settings_profile_title), style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(
                             value = userProfile.name,
                             onValueChange = onNameChange,
-                            label = { Text("Name (optional, für Arztbericht)") },
+                            label = { Text(stringResource(R.string.settings_profile_name_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            "Geburtsdatum: " + (userProfile.birthDate?.let { d ->
-                                val formatted = d.format(birthDateFormat)
-                                if (age != null) "$formatted ($age Jahre)" else formatted
-                            } ?: "Nicht angegeben"),
+                            stringResource(R.string.settings_profile_birthdate, birthFormatted),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         FlowRow(
@@ -170,14 +204,21 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             OutlinedButton(onClick = { showBirthDatePicker = true }) {
-                                Text(if (userProfile.birthDate == null) "Geburtsdatum wählen" else "Ändern")
+                                Text(
+                                    stringResource(
+                                        if (userProfile.birthDate == null) R.string.settings_profile_pick_birthdate
+                                        else R.string.common_change,
+                                    ),
+                                )
                             }
                             if (userProfile.birthDate != null) {
-                                TextButton(onClick = { onBirthDateChange(null) }) { Text("Entfernen") }
+                                TextButton(onClick = { onBirthDateChange(null) }) {
+                                    Text(stringResource(R.string.common_remove))
+                                }
                             }
                         }
 
-                        Text("Geschlecht", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.settings_profile_gender), style = MaterialTheme.typography.labelLarge)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -186,7 +227,7 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = userProfile.gender == g,
                                     onClick = { onGenderChange(g) },
-                                    label = { Text(g.label) },
+                                    label = { Text(stringResource(g.labelRes)) },
                                 )
                             }
                         }
@@ -202,7 +243,7 @@ fun SettingsScreen(
                                     parsed != null && parsed in 20f..350f -> onWeightChange(parsed)
                                 }
                             },
-                            label = { Text("Gewicht") },
+                            label = { Text(stringResource(R.string.settings_profile_weight)) },
                             suffix = { Text("kg") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -212,23 +253,23 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = userProfile.medication,
                             onValueChange = onMedicationChange,
-                            label = { Text("Medikation") },
-                            placeholder = { Text("z. B. Ramipril 5 mg") },
+                            label = { Text(stringResource(R.string.settings_profile_medication)) },
+                            placeholder = { Text(stringResource(R.string.settings_profile_medication_placeholder)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            "Die hier hinterlegte Medikation wird automatisch zu jeder neuen Messung gespeichert.",
+                            stringResource(R.string.settings_profile_medication_hint),
                             style = MaterialTheme.typography.bodySmall,
                         )
 
                         Text(
-                            BloodPressureClassifier.targetSummary(userProfile),
+                            BloodPressureClassifier.localizedTargetSummary(context, userProfile),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            "Einordnung nach ESC/ESH-Leitlinie (WHO) mit altersangepasstem Zielbereich – ersetzt keine ärztliche Bewertung.",
+                            stringResource(R.string.settings_profile_disclaimer),
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }
@@ -239,75 +280,58 @@ fun SettingsScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Bluetooth & Hintergrunddienst", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.settings_ble_title), style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = autoEnabled,
-                                onCheckedChange = onAutoEnabledChange,
-                            )
+                            Switch(checked = autoEnabled, onCheckedChange = onAutoEnabledChange)
                             Spacer(Modifier.width(8.dp))
-                            Text("Dauernd nach dem Gerät suchen (solange die App offen ist)")
+                            Text(stringResource(R.string.settings_ble_auto_scan))
                         }
-                        Text(
-                            "Das Gerät muss nicht gekoppelt werden. Sobald eine Messung beendet ist, verbindet sich " +
-                                "die App mit einem bekannten Gerät und holt die Daten ab. Ein neues Blutdruckgerät " +
-                                "wird nie automatisch verbunden: Die App fragt zuerst, ob sie es hinzufügen soll, " +
-                                "und synchronisiert erst danach.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Text(stringResource(R.string.settings_ble_auto_scan_desc), style = MaterialTheme.typography.bodySmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = serviceEnabled,
-                                onCheckedChange = onServiceEnabledChange,
-                            )
+                            Switch(checked = serviceEnabled, onCheckedChange = onServiceEnabledChange)
                             Spacer(Modifier.width(8.dp))
-                            Text("Im Hintergrund auf das Gerät warten (Hintergrunddienst)")
+                            Text(stringResource(R.string.settings_ble_service))
                         }
-                        Text(
-                            "Auch bei geschlossener App: Sobald ein bekanntes Gerät sendet, speichert die App die " +
-                                "aktuelle Messung sofort und synchronisiert sie mit Health Connect. Dafür zeigt Android " +
-                                "eine dauerhafte Benachrichtigung. Kommen zusätzlich ältere Offline-Messungen mit, " +
-                                "warten diese in der App zur Prüfung und Übernahme.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Text(stringResource(R.string.settings_ble_service_desc), style = MaterialTheme.typography.bodySmall)
                         if (serviceEnabled && !notificationsEnabled) {
                             Text(
-                                "Benachrichtigungen sind deaktiviert – Android blendet die Hintergrunddienst- und " +
-                                    "Ergebnis-Benachrichtigungen daher aus.",
+                                stringResource(R.string.settings_ble_notif_disabled),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 OutlinedButton(onClick = onRequestNotifications) {
-                                    Text("Benachrichtigungen erlauben")
+                                    Text(stringResource(R.string.main_allow_notifications))
                                 }
                                 TextButton(onClick = onOpenNotificationSettings) {
-                                    Text("Systemeinstellungen")
+                                    Text(stringResource(R.string.settings_system_settings))
                                 }
                             }
                         }
                         if (serviceEnabled) {
                             if (batteryOptimizationIgnored) {
                                 Text(
-                                    "Akku-Optimierung: Uneingeschränkt ✓",
+                                    stringResource(R.string.settings_battery_unrestricted),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             } else {
                                 Text(
-                                    "Akku-Optimierung ist aktiv – manche Geräte (z. B. Samsung) beenden den " +
-                                        "Hintergrunddienst sonst im Standby. Für stabilen Dauerbetrieb auf „Uneingeschränkt“ stellen.",
+                                    stringResource(R.string.settings_battery_restricted),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 OutlinedButton(onClick = onOpenBatterySettings) {
-                                    Text("Akku-Einstellungen öffnen")
+                                    Text(stringResource(R.string.settings_battery_open))
                                 }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(checked = clockSync, onCheckedChange = onClockSyncChange)
                             Spacer(Modifier.width(8.dp))
-                            Text("Uhr des Geräts bei jeder Verbindung auf Handyzeit stellen")
+                            Text(stringResource(R.string.settings_ble_clock_sync))
                         }
                         if (ble.clockStatus.isNotEmpty()) {
                             Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
@@ -320,17 +344,22 @@ fun SettingsScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Bekannte Geräte", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.settings_devices_title), style = MaterialTheme.typography.titleMedium)
                         if (known.isEmpty()) {
-                            Text("Noch kein bekanntes Gerät.", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.main_no_known_device), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             known.forEach { d ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(d.name ?: "Unbekannt", style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            d.name ?: stringResource(R.string.common_unknown),
+                                            style = MaterialTheme.typography.titleSmall,
+                                        )
                                         Text(d.address, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    TextButton(onClick = { onRemoveKnownDevice(d.address) }) { Text("Entfernen") }
+                                    TextButton(onClick = { onRemoveKnownDevice(d.address) }) {
+                                        Text(stringResource(R.string.common_remove))
+                                    }
                                 }
                             }
                         }
@@ -338,10 +367,17 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            OutlinedButton(onClick = onManualScan) { Text("Gerät manuell auswählen") }
+                            OutlinedButton(onClick = onManualScan) {
+                                Text(stringResource(R.string.main_select_device_manual))
+                            }
                             if (ble.deviceInfo.isNotEmpty()) {
                                 TextButton(onClick = { showInfo = !showInfo }) {
-                                    Text(if (showInfo) "Geräteinfo verbergen" else "Geräteinfo anzeigen")
+                                    Text(
+                                        stringResource(
+                                            if (showInfo) R.string.settings_devices_hide_info
+                                            else R.string.settings_devices_show_info,
+                                        ),
+                                    )
                                 }
                             }
                         }
@@ -363,49 +399,55 @@ fun SettingsScreen(
                 val anyHcEnabled = writeBp || writePulse || writeWeight
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.main_hc_title), style = MaterialTheme.typography.titleMedium)
                         when (hcState) {
-                            HcState.CHECKING -> Text("Prüfe …")
-                            HcState.UNAVAILABLE -> Text("Health Connect ist auf diesem Gerät nicht verfügbar.")
+                            HcState.CHECKING -> Text(stringResource(R.string.common_checking))
+                            HcState.UNAVAILABLE -> Text(stringResource(R.string.settings_hc_unavailable))
                             HcState.UPDATE_REQUIRED -> {
-                                Text("Health Connect muss installiert bzw. aktualisiert werden.")
-                                Button(onClick = onOpenHcPlayStore) { Text("Im Play Store öffnen") }
+                                Text(stringResource(R.string.settings_hc_update_required))
+                                Button(onClick = onOpenHcPlayStore) {
+                                    Text(stringResource(R.string.settings_hc_open_play_store))
+                                }
                             }
                             HcState.NEEDS_PERMISSION, HcState.READY -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Switch(checked = writeBp, onCheckedChange = onWriteBpChange)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Blutdruck synchronisieren")
+                                    Text(stringResource(R.string.settings_hc_write_bp))
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Switch(checked = writePulse, onCheckedChange = onWritePulseChange)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Puls als Herzfrequenz mitschreiben")
+                                    Text(stringResource(R.string.settings_hc_write_pulse))
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Switch(checked = writeWeight, onCheckedChange = onWriteWeightChange)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Gewicht synchronisieren")
+                                    Text(stringResource(R.string.settings_hc_write_weight))
                                 }
                                 when {
                                     !anyHcEnabled -> Text(
-                                        "Synchronisation deaktiviert.",
+                                        stringResource(R.string.settings_hc_disabled),
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     hcState == HcState.NEEDS_PERMISSION -> {
                                         Text(
-                                            "Für die gewählten Daten fehlen noch Health-Connect-Berechtigungen.",
+                                            stringResource(R.string.settings_hc_missing_perms),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error,
                                         )
-                                        Button(onClick = onRequestHcPermissions) { Text("Berechtigungen erteilen") }
+                                        Button(onClick = onRequestHcPermissions) {
+                                            Text(stringResource(R.string.settings_hc_grant_perms))
+                                        }
                                     }
                                     else -> {
                                         Text(
-                                            "Verbunden. Neue Messungen werden automatisch geschrieben.",
+                                            stringResource(R.string.settings_hc_ready),
                                             style = MaterialTheme.typography.bodySmall,
                                         )
-                                        OutlinedButton(onClick = onSyncNow) { Text("Jetzt synchronisieren") }
+                                        OutlinedButton(onClick = onSyncNow) {
+                                            Text(stringResource(R.string.settings_hc_sync_now))
+                                        }
                                     }
                                 }
                             }
@@ -418,7 +460,7 @@ fun SettingsScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Mess-Erinnerungen", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.settings_reminders_title), style = MaterialTheme.typography.titleMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -428,9 +470,9 @@ fun SettingsScreen(
                                 onCheckedChange = { on -> onRemindersChange(reminders.copy(morningEnabled = on)) },
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Morgens", modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.settings_reminders_morning), modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { editingMorningReminder = true }) {
-                                Text(String.format(Locale.GERMANY, "%02d:%02d", reminders.morningHour, reminders.morningMinute))
+                                Text(String.format(locale, "%02d:%02d", reminders.morningHour, reminders.morningMinute))
                             }
                         }
                         Row(
@@ -442,19 +484,19 @@ fun SettingsScreen(
                                 onCheckedChange = { on -> onRemindersChange(reminders.copy(eveningEnabled = on)) },
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Abends", modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.settings_reminders_evening), modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { editingMorningReminder = false }) {
-                                Text(String.format(Locale.GERMANY, "%02d:%02d", reminders.eveningHour, reminders.eveningMinute))
+                                Text(String.format(locale, "%02d:%02d", reminders.eveningHour, reminders.eveningMinute))
                             }
                         }
                         if ((reminders.morningEnabled || reminders.eveningEnabled) && !notificationsEnabled) {
                             Text(
-                                "Benachrichtigungen sind deaktiviert – Erinnerungen können erst nach Freigabe angezeigt werden.",
+                                stringResource(R.string.settings_reminders_notif_disabled),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
                             OutlinedButton(onClick = onRequestNotifications) {
-                                Text("Benachrichtigungen erlauben")
+                                Text(stringResource(R.string.main_allow_notifications))
                             }
                         }
                     }
@@ -465,14 +507,16 @@ fun SettingsScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Benachrichtigungen", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.settings_notifications_title), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (notificationsEnabled) "Benachrichtigungen sind aktiviert."
-                            else "Benachrichtigungen sind deaktiviert.",
+                            stringResource(
+                                if (notificationsEnabled) R.string.settings_notifications_enabled
+                                else R.string.settings_notifications_disabled,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         OutlinedButton(onClick = onOpenNotificationSettings) {
-                            Text("Android-Benachrichtigungseinstellungen")
+                            Text(stringResource(R.string.settings_notifications_open))
                         }
                     }
                 }
@@ -495,9 +539,11 @@ fun SettingsScreen(
                         if (!picked.isAfter(LocalDate.now())) onBirthDateChange(picked)
                     }
                     showBirthDatePicker = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.common_ok)) }
             },
-            dismissButton = { TextButton(onClick = { showBirthDatePicker = false }) { Text("Abbrechen") } },
+            dismissButton = {
+                TextButton(onClick = { showBirthDatePicker = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
         ) { DatePicker(state = state) }
     }
 
@@ -509,7 +555,14 @@ fun SettingsScreen(
         )
         AlertDialog(
             onDismissRequest = { editingMorningReminder = null },
-            title = { Text(if (isMorning) "Morgen-Erinnerung" else "Abend-Erinnerung") },
+            title = {
+                Text(
+                    stringResource(
+                        if (isMorning) R.string.settings_reminders_morning_dialog
+                        else R.string.settings_reminders_evening_dialog,
+                    ),
+                )
+            },
             text = { TimePicker(state = state) },
             confirmButton = {
                 TextButton(onClick = {
@@ -520,9 +573,11 @@ fun SettingsScreen(
                     }
                     onRemindersChange(updated)
                     editingMorningReminder = null
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.common_ok)) }
             },
-            dismissButton = { TextButton(onClick = { editingMorningReminder = null }) { Text("Abbrechen") } },
+            dismissButton = {
+                TextButton(onClick = { editingMorningReminder = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
         )
     }
 }

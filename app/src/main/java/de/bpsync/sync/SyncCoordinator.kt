@@ -2,7 +2,9 @@ package de.bpsync.sync
 
 import androidx.health.connect.client.HealthConnectClient
 import de.bpsync.BpApp
+import de.bpsync.R
 import de.bpsync.ble.RawMeasurement
+import de.bpsync.data.AppLocale
 import de.bpsync.data.Measurement
 import de.bpsync.data.roundWeightTenths
 import kotlinx.coroutines.Job
@@ -111,6 +113,9 @@ class SyncCoordinator(private val app: BpApp) {
         processBatch(batch)
     }
 
+    private fun str(resId: Int, vararg args: Any): String =
+        AppLocale.wrap(app).getString(resId, *args)
+
     private fun report(text: String) {
         _messages.tryEmit(text)
         if (!uiVisible) Notifications.showResult(app, text)
@@ -140,30 +145,22 @@ class SyncCoordinator(private val app: BpApp) {
                 medicationTaken = false,
             ),
         )
-        val olderSuffix = if (stagedOlder > 0) {
-            " $stagedOlder ältere Messung(en) warten zur Prüfung in der App."
-        } else {
-            ""
-        }
+        val olderSuffix = if (stagedOlder > 0) str(R.string.msg_older_waiting, stagedOlder) else ""
 
         if (id == -1L) {
             if (stagedOlder > 0) {
-                report("$stagedOlder ältere Messung(en) empfangen – Zeiten prüfen und übernehmen.")
+                report(str(R.string.msg_older_received, stagedOlder))
             } else {
-                report("Diese Messung ($label) wurde bereits importiert.")
+                report(str(R.string.msg_duplicate_reading, label))
             }
             return
         }
 
         when (val outcome = syncUnsynced()) {
-            is SyncOutcome.Synced ->
-                report("Messung $label gespeichert und mit Health Connect synchronisiert.$olderSuffix")
-            is SyncOutcome.Disabled ->
-                report("Messung $label gespeichert.$olderSuffix")
-            is SyncOutcome.Failed ->
-                report("Messung $label gespeichert. ${outcome.message}$olderSuffix")
-            else ->
-                report("Messung $label gespeichert. Health Connect ist noch nicht eingerichtet, sie wird später synchronisiert.$olderSuffix")
+            is SyncOutcome.Synced -> report(str(R.string.msg_saved_and_synced, label, olderSuffix))
+            is SyncOutcome.Disabled -> report(str(R.string.msg_saved_only, label, olderSuffix))
+            is SyncOutcome.Failed -> report(str(R.string.msg_saved_hc_failed, label, outcome.message, olderSuffix))
+            else -> report(str(R.string.msg_saved_hc_not_ready, label, olderSuffix))
         }
     }
 
@@ -237,7 +234,7 @@ class SyncCoordinator(private val app: BpApp) {
 
     suspend fun commitPending(): String {
         val items = _pendingOlder.value.filter { it.selected }
-        if (items.isEmpty()) return "Keine Messung ausgewählt"
+        if (items.isEmpty()) return str(R.string.msg_no_selection)
         val ids = dao.insertAll(
             items.map {
                 it.raw.toEntity(
@@ -252,9 +249,9 @@ class SyncCoordinator(private val app: BpApp) {
         val inserted = ids.count { it != -1L }
         _pendingOlder.value = _pendingOlder.value.filterNot { it.selected }
         return when (val outcome = syncUnsynced()) {
-            is SyncOutcome.Synced -> "$inserted Messung(en) übernommen und mit Health Connect synchronisiert"
-            is SyncOutcome.Failed -> "$inserted Messung(en) übernommen. ${outcome.message}"
-            else -> "$inserted Messung(en) übernommen"
+            is SyncOutcome.Synced -> str(R.string.msg_imported_and_synced, inserted)
+            is SyncOutcome.Failed -> str(R.string.msg_imported_hc_failed, inserted, outcome.message)
+            else -> str(R.string.msg_imported_only, inserted)
         }
     }
 
@@ -277,7 +274,7 @@ class SyncCoordinator(private val app: BpApp) {
             dao.markSynced(items.map { it.id })
             SyncOutcome.Synced(items.size)
         } catch (e: Exception) {
-            SyncOutcome.Failed("Health-Connect-Fehler: ${e.message}")
+            SyncOutcome.Failed(str(R.string.msg_hc_error, e.message.orEmpty()))
         }
     }
 }

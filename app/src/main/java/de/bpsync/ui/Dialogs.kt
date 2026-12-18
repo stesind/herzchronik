@@ -33,25 +33,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import de.bpsync.R
+import de.bpsync.data.AppLocale
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 val dateTimeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
 fun formatMillis(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(dateTimeFormat)
 
-/**
- * Dialog zum Ändern von Datum und Uhrzeit einer Messung.
- * [offerShiftOthers]: Bei Historien-Importen kann die Differenz auf alle anderen Einträge
- * übertragen werden (typisch, wenn die Uhr des Geräts falsch geht).
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateTimeDialog(
@@ -76,16 +74,18 @@ fun DateTimeDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(value.format(dateTimeFormat), style = MaterialTheme.typography.headlineSmall)
                 Row {
-                    OutlinedButton(onClick = { showDate = true }) { Text("Datum ändern") }
+                    OutlinedButton(onClick = { showDate = true }) { Text(stringResource(R.string.dialog_change_date)) }
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { showTime = true }) { Text("Uhrzeit ändern") }
+                    OutlinedButton(onClick = { showTime = true }) { Text(stringResource(R.string.dialog_change_time)) }
                 }
-                TextButton(onClick = { value = LocalDateTime.now().withNano(0) }) { Text("Auf jetzt setzen") }
+                TextButton(onClick = { value = LocalDateTime.now().withNano(0) }) {
+                    Text(stringResource(R.string.dialog_set_now))
+                }
                 if (offerShiftOthers) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = shiftOthers, onCheckedChange = { shiftOthers = it })
                         Text(
-                            "Alle anderen Einträge um dieselbe Differenz verschieben",
+                            stringResource(R.string.dialog_shift_others),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -95,9 +95,9 @@ fun DateTimeDialog(
         confirmButton = {
             TextButton(onClick = {
                 onConfirm(value.atZone(zone).toInstant().toEpochMilli(), shiftOthers)
-            }) { Text("Übernehmen") }
+            }) { Text(stringResource(R.string.common_apply)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 
     if (showDate) {
@@ -113,9 +113,11 @@ fun DateTimeDialog(
                         value = LocalDateTime.of(d, value.toLocalTime())
                     }
                     showDate = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.common_ok)) }
             },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Abbrechen") } },
+            dismissButton = {
+                TextButton(onClick = { showDate = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
         ) { DatePicker(state = state) }
     }
 
@@ -127,20 +129,21 @@ fun DateTimeDialog(
         )
         AlertDialog(
             onDismissRequest = { showTime = false },
-            title = { Text("Uhrzeit") },
+            title = { Text(stringResource(R.string.dialog_time_title)) },
             text = { TimePicker(state = state) },
             confirmButton = {
                 TextButton(onClick = {
                     value = value.withHour(state.hour).withMinute(state.minute)
                     showTime = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.common_ok)) }
             },
-            dismissButton = { TextButton(onClick = { showTime = false }) { Text("Abbrechen") } },
+            dismissButton = {
+                TextButton(onClick = { showTime = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
         )
     }
 }
 
-/** Dialog zum manuellen Eintragen einer Blutdruckmessung (z. B. beim Arzt oder auf Reisen). */
 @Composable
 fun ManualMeasurementDialog(
     defaultWeightKg: Float?,
@@ -156,12 +159,13 @@ fun ManualMeasurementDialog(
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val locale = AppLocale.activeLocale(LocalContext.current)
     var sysText by remember { mutableStateOf("") }
     var diaText by remember { mutableStateOf("") }
     var pulseText by remember { mutableStateOf("") }
     var weightText by remember {
         mutableStateOf(
-            defaultWeightKg?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty(),
+            defaultWeightKg?.let { String.format(locale, "%.1f", it) }.orEmpty(),
         )
     }
     var measuredAt by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -180,7 +184,7 @@ fun ManualMeasurementDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Messung manuell eintragen") },
+        title = { Text(stringResource(R.string.dialog_manual_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -190,7 +194,7 @@ fun ManualMeasurementDialog(
                     OutlinedTextField(
                         value = sysText,
                         onValueChange = { sysText = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Systolisch") },
+                        label = { Text(stringResource(R.string.dialog_manual_sys)) },
                         suffix = { Text("mmHg") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -199,7 +203,7 @@ fun ManualMeasurementDialog(
                     OutlinedTextField(
                         value = diaText,
                         onValueChange = { diaText = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Diastolisch") },
+                        label = { Text(stringResource(R.string.dialog_manual_dia)) },
                         suffix = { Text("mmHg") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -210,7 +214,7 @@ fun ManualMeasurementDialog(
                     OutlinedTextField(
                         value = pulseText,
                         onValueChange = { pulseText = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Puls (opt.)") },
+                        label = { Text(stringResource(R.string.dialog_manual_pulse)) },
                         suffix = { Text("bpm") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -219,7 +223,7 @@ fun ManualMeasurementDialog(
                     OutlinedTextField(
                         value = weightText,
                         onValueChange = { weightText = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(6) },
-                        label = { Text("Gewicht (opt.)") },
+                        label = { Text(stringResource(R.string.dialog_manual_weight)) },
                         suffix = { Text("kg") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -231,11 +235,11 @@ fun ManualMeasurementDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Zeit: ${formatMillis(measuredAt)}",
+                        stringResource(R.string.dialog_manual_time_prefix, formatMillis(measuredAt)),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = { showTimeDialog = true }) { Text("Ändern") }
+                    TextButton(onClick = { showTimeDialog = true }) { Text(stringResource(R.string.common_change)) }
                 }
                 if (medication != null) {
                     Row(
@@ -246,7 +250,7 @@ fun ManualMeasurementDialog(
                     ) {
                         Checkbox(checked = medTaken, onCheckedChange = { medTaken = it })
                         Column {
-                            Text("Medikament eingenommen", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.main_med_taken_checkbox), style = MaterialTheme.typography.bodyMedium)
                             Text(medication, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -254,8 +258,8 @@ fun ManualMeasurementDialog(
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Notiz (optional)") },
-                    placeholder = { Text("z. B. beim Arzt, nach Sport") },
+                    label = { Text(stringResource(R.string.dialog_manual_note_label)) },
+                    placeholder = { Text(stringResource(R.string.dialog_manual_note_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -269,14 +273,14 @@ fun ManualMeasurementDialog(
                         onConfirm(sys, dia, pulse, measuredAt, weight, medTaken, noteText.ifBlank { null })
                     }
                 },
-            ) { Text("Speichern") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 
     if (showTimeDialog) {
         DateTimeDialog(
-            title = "Datum & Uhrzeit",
+            title = stringResource(R.string.dialog_datetime_title),
             initialMillis = measuredAt,
             offerShiftOthers = false,
             onConfirm = { ms, _ ->
@@ -288,7 +292,6 @@ fun ManualMeasurementDialog(
     }
 }
 
-/** Optionen-Dialog für den PDF-Arztbericht: Zeitraum, Patientenname sowie Speichern oder Teilen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PdfReportDialog(
@@ -299,31 +302,35 @@ fun PdfReportDialog(
 ) {
     var selectedDays by remember { mutableStateOf<Long?>(null) }
     var name by remember { mutableStateOf(initialName) }
-    val options = listOf(30L to "30 Tage", 90L to "90 Tage", null to "Alle")
+    val options = listOf(
+        30L to R.string.chart_range_30d,
+        90L to R.string.chart_range_90d,
+        null to R.string.chart_range_all,
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Arztbericht (PDF)") },
+        title = { Text(stringResource(R.string.dialog_pdf_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Zeitraum", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.dialog_pdf_range), style = MaterialTheme.typography.labelLarge)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    options.forEach { (days, label) ->
+                    options.forEach { (days, labelRes) ->
                         FilterChip(
                             selected = selectedDays == days,
                             onClick = { selectedDays = days },
-                            label = { Text(label) },
+                            label = { Text(stringResource(labelRes)) },
                         )
                     }
                 }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name (optional)") },
-                    placeholder = { Text("Für die Kopfzeile im Bericht") },
+                    label = { Text(stringResource(R.string.dialog_pdf_name_label)) },
+                    placeholder = { Text(stringResource(R.string.dialog_pdf_name_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -331,10 +338,10 @@ fun PdfReportDialog(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { onSave(selectedDays, name) }) { Text("Speichern") }
-                TextButton(onClick = { onShare(selectedDays, name) }) { Text("Teilen") }
+                TextButton(onClick = { onSave(selectedDays, name) }) { Text(stringResource(R.string.common_save)) }
+                TextButton(onClick = { onShare(selectedDays, name) }) { Text(stringResource(R.string.common_share)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

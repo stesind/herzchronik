@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BP Sync</string>
+
+    <!-- Common -->
+    <string name="common_back">Zurück</string>
+    <string name="common_menu">Menü</string>
+    <string name="common_close">Schließen</string>
+    <string name="common_cancel">Abbrechen</string>
+    <string name="common_ok">OK</string>
+    <string name="common_save">Speichern</string>
+    <string name="common_delete">Löschen</string>
+    <string name="common_remove">Entfernen</string>
+    <string name="common_change">Ändern</string>
+    <string name="common_apply">Übernehmen</string>
+    <string name="common_discard">Verwerfen</string>
+    <string name="common_add">Hinzufügen</string>
+    <string name="common_ignore">Ignorieren</string>
+    <string name="common_stop">Beenden</string>
+    <string name="common_unknown">Unbekannt</string>
+    <string name="common_not_set">Nicht gesetzt</string>
+    <string name="common_not_specified">Nicht angegeben</string>
+    <string name="common_yes">ja</string>
+    <string name="common_no">nein</string>
+    <string name="common_checking">Prüfe …</string>
+    <string name="common_share">Teilen</string>
+
+    <!-- Menu -->
+    <string name="menu_chart">Diagramm</string>
+    <string name="menu_pdf_report">Arztbericht (PDF)</string>
+    <string name="menu_settings">Einstellungen</string>
+    <string name="menu_csv_export">CSV-Export</string>
+    <string name="menu_csv_import">CSV-Import</string>
+
+    <!-- Main screen -->
+    <string name="main_device_title">Blutdruckmessgerät</string>
+    <string name="main_no_known_device">Noch kein bekanntes Gerät.</string>
+    <string name="main_select_device_manual">Gerät manuell auswählen</string>
+    <string name="main_battery_level">Akku Messgerät: %1$d %%</string>
+    <string name="main_battery_low_suffix"> – Batterie bald wechseln</string>
+    <string name="main_notif_disabled_short">Benachrichtigungen sind deaktiviert – Hintergrunddienst-Meldungen werden ausgeblendet.</string>
+    <string name="main_allow_notifications">Benachrichtigungen erlauben</string>
+    <string name="main_hc_title">Health Connect</string>
+    <string name="main_hc_unavailable">Nicht verfügbar</string>
+    <string name="main_hc_update_required">Nicht aktiv (Update in den Einstellungen erforderlich)</string>
+    <string name="main_hc_disabled">Synchronisation deaktiviert</string>
+    <string name="main_hc_needs_permission">Nicht aktiv – Berechtigungen in den Einstellungen erteilen (%1$s)</string>
+    <string name="main_hc_active">Aktiv: %1$s</string>
+    <string name="main_hc_type_bp">Blutdruck</string>
+    <string name="main_hc_type_pulse">Puls</string>
+    <string name="main_hc_type_weight">Gewicht</string>
+
+    <string name="main_current_assessment">Aktuelle Einordnung</string>
+    <string name="main_pulse_inline"> · Puls %1$d</string>
+    <string name="main_pulse_bpm_inline"> · Puls %1$d bpm</string>
+    <string name="main_med_taken_short"> · Med. ✓</string>
+    <string name="main_weight_label">Gewicht</string>
+    <string name="main_weight_minus">−0,1</string>
+    <string name="main_weight_plus">+0,1</string>
+    <string name="main_med_taken_checkbox">Medikament eingenommen</string>
+
+    <string name="main_older_title">Ältere Messungen übernehmen (%1$d)</string>
+    <string name="main_older_hint">Tippe auf Datum/Uhrzeit einer Zeile zum Ändern und wähle aus, welche Messungen übernommen werden sollen.</string>
+    <string name="main_older_col_value">Messwert</string>
+    <string name="main_older_col_datetime">Datum &amp; Uhrzeit</string>
+    <string name="main_older_pulse_sub">Puls %1$d</string>
+    <string name="main_older_device_time">Gerät: %1$s</string>
+    <string name="main_shift_minus_day">−1 Tag</string>
+    <string name="main_shift_minus_hour">−1 Std</string>
+    <string name="main_shift_plus_hour">+1 Std</string>
+    <string name="main_shift_plus_day">+1 Tag</string>
+    <string name="main_shift_all_now">Alle auf jetzt</string>
+    <string name="main_import_selected">Übernehmen (%1$d)</string>
+
+    <string name="main_saved_measurements">Gespeicherte Messungen (%1$d)</string>
+    <string name="main_synced_hc">✓ HC</string>
+    <string name="main_pending_hc">· offen</string>
+    <string name="main_fab_add_manual">Messung manuell hinzufügen</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_new_device_title">Neues Blutdruckgerät gefunden</string>
+    <string name="dialog_new_device_body">%1$s (%2$s)\n\nAls bekanntes Gerät hinzufügen? Erst danach wird synchronisiert.</string>
+    <string name="dialog_scan_running">Suche läuft …</string>
+    <string name="dialog_scan_select">Gerät auswählen</string>
+    <string name="dialog_scan_empty">Noch nichts gefunden. Das Gerät sendet erst nach einer abgeschlossenen Messung: lass dieses Fenster offen und führe eine Messung durch.</string>
+    <string name="dialog_scan_bonded_suffix"> · gekoppelt</string>
+    <string name="dialog_scan_retry">Neu suchen</string>
+    <string name="dialog_datetime_title">Datum &amp; Uhrzeit</string>
+    <string name="dialog_datetime_edit_title">Datum &amp; Uhrzeit ändern</string>
+    <string name="dialog_change_date">Datum ändern</string>
+    <string name="dialog_change_time">Uhrzeit ändern</string>
+    <string name="dialog_set_now">Auf jetzt setzen</string>
+    <string name="dialog_shift_others">Alle anderen Einträge um dieselbe Differenz verschieben</string>
+    <string name="dialog_time_title">Uhrzeit</string>
+
+    <string name="dialog_detail_pulse">Puls: %1$s</string>
+    <string name="dialog_detail_pulse_bpm">%1$d bpm</string>
+    <string name="dialog_detail_irregular_suffix"> (unregelmäßig)</string>
+    <string name="dialog_detail_note_label">Notiz</string>
+    <string name="dialog_detail_note_placeholder">z. B. nach Sport, linker Arm</string>
+    <string name="dialog_detail_source">Quelle: %1$s</string>
+    <string name="dialog_detail_device_time">Gerätezeit: %1$s</string>
+    <string name="dialog_detail_edit_time">Zeit ändern</string>
+    <string name="dialog_delete_title">Messung löschen?</string>
+    <string name="dialog_delete_body">%1$d/%2$d mmHg vom %3$s wird auch aus Health Connect entfernt.</string>
+
+    <string name="dialog_manual_title">Messung manuell eintragen</string>
+    <string name="dialog_manual_sys">Systolisch</string>
+    <string name="dialog_manual_dia">Diastolisch</string>
+    <string name="dialog_manual_pulse">Puls (opt.)</string>
+    <string name="dialog_manual_weight">Gewicht (opt.)</string>
+    <string name="dialog_manual_time_prefix">Zeit: %1$s</string>
+    <string name="dialog_manual_note_label">Notiz (optional)</string>
+    <string name="dialog_manual_note_placeholder">z. B. beim Arzt, nach Sport</string>
+
+    <string name="dialog_pdf_title">Arztbericht (PDF)</string>
+    <string name="dialog_pdf_range">Zeitraum</string>
+    <string name="dialog_pdf_name_label">Name (optional)</string>
+    <string name="dialog_pdf_name_placeholder">Für die Kopfzeile im Bericht</string>
+    <string name="dialog_pdf_share_chooser">Arztbericht teilen</string>
+    <string name="dialog_pdf_share_subject">Blutdruck-Arztbericht</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_language_title">Sprache</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_language_en">English</string>
+
+    <string name="settings_profile_title">Persönliche Daten</string>
+    <string name="settings_profile_name_label">Name (optional, für Arztbericht)</string>
+    <string name="settings_profile_birthdate">Geburtsdatum: %1$s</string>
+    <string name="settings_profile_age_suffix"> (%1$d Jahre)</string>
+    <string name="settings_profile_pick_birthdate">Geburtsdatum wählen</string>
+    <string name="settings_profile_gender">Geschlecht</string>
+    <string name="settings_profile_weight">Gewicht</string>
+    <string name="settings_profile_medication">Medikation</string>
+    <string name="settings_profile_medication_placeholder">z. B. Ramipril 5 mg</string>
+    <string name="settings_profile_medication_hint">Die hier hinterlegte Medikation wird automatisch zu jeder neuen Messung gespeichert.</string>
+    <string name="settings_profile_disclaimer">Einordnung nach ESC/ESH-Leitlinie (WHO) mit altersangepasstem Zielbereich – ersetzt keine ärztliche Bewertung.</string>
+
+    <string name="settings_ble_title">Bluetooth &amp; Hintergrunddienst</string>
+    <string name="settings_ble_auto_scan">Dauernd nach dem Gerät suchen (solange die App offen ist)</string>
+    <string name="settings_ble_auto_scan_desc">Das Gerät muss nicht gekoppelt werden. Sobald eine Messung beendet ist, verbindet sich die App mit einem bekannten Gerät und holt die Daten ab. Ein neues Blutdruckgerät wird nie automatisch verbunden: Die App fragt zuerst, ob sie es hinzufügen soll, und synchronisiert erst danach.</string>
+    <string name="settings_ble_service">Im Hintergrund auf das Gerät warten (Hintergrunddienst)</string>
+    <string name="settings_ble_service_desc">Auch bei geschlossener App: Sobald ein bekanntes Gerät sendet, speichert die App die aktuelle Messung sofort und synchronisiert sie mit Health Connect. Dafür zeigt Android eine dauerhafte Benachrichtigung. Kommen zusätzlich ältere Offline-Messungen mit, warten diese in der App zur Prüfung und Übernahme.</string>
+    <string name="settings_ble_notif_disabled">Benachrichtigungen sind deaktiviert – Android blendet die Hintergrunddienst- und Ergebnis-Benachrichtigungen daher aus.</string>
+    <string name="settings_system_settings">Systemeinstellungen</string>
+    <string name="settings_battery_unrestricted">Akku-Optimierung: Uneingeschränkt ✓</string>
+    <string name="settings_battery_restricted">Akku-Optimierung ist aktiv – manche Geräte (z. B. Samsung) beenden den Hintergrunddienst sonst im Standby. Für stabilen Dauerbetrieb auf „Uneingeschränkt“ stellen.</string>
+    <string name="settings_battery_open">Akku-Einstellungen öffnen</string>
+    <string name="settings_ble_clock_sync">Uhr des Geräts bei jeder Verbindung auf Handyzeit stellen</string>
+
+    <string name="settings_devices_title">Bekannte Geräte</string>
+    <string name="settings_devices_show_info">Geräteinfo anzeigen</string>
+    <string name="settings_devices_hide_info">Geräteinfo verbergen</string>
+
+    <string name="settings_hc_unavailable">Health Connect ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="settings_hc_update_required">Health Connect muss installiert bzw. aktualisiert werden.</string>
+    <string name="settings_hc_open_play_store">Im Play Store öffnen</string>
+    <string name="settings_hc_write_bp">Blutdruck synchronisieren</string>
+    <string name="settings_hc_write_pulse">Puls als Herzfrequenz mitschreiben</string>
+    <string name="settings_hc_write_weight">Gewicht synchronisieren</string>
+    <string name="settings_hc_disabled">Synchronisation deaktiviert.</string>
+    <string name="settings_hc_missing_perms">Für die gewählten Daten fehlen noch Health-Connect-Berechtigungen.</string>
+    <string name="settings_hc_grant_perms">Berechtigungen erteilen</string>
+    <string name="settings_hc_ready">Verbunden. Neue Messungen werden automatisch geschrieben.</string>
+    <string name="settings_hc_sync_now">Jetzt synchronisieren</string>
+
+    <string name="settings_reminders_title">Mess-Erinnerungen</string>
+    <string name="settings_reminders_morning">Morgens</string>
+    <string name="settings_reminders_evening">Abends</string>
+    <string name="settings_reminders_morning_dialog">Morgen-Erinnerung</string>
+    <string name="settings_reminders_evening_dialog">Abend-Erinnerung</string>
+    <string name="settings_reminders_notif_disabled">Benachrichtigungen sind deaktiviert – Erinnerungen können erst nach Freigabe angezeigt werden.</string>
+
+    <string name="settings_notifications_title">Benachrichtigungen</string>
+    <string name="settings_notifications_enabled">Benachrichtigungen sind aktiviert.</string>
+    <string name="settings_notifications_disabled">Benachrichtigungen sind deaktiviert.</string>
+    <string name="settings_notifications_open">Android-Benachrichtigungseinstellungen</string>
+
+    <!-- Chart screen -->
+    <string name="chart_title">Diagramm</string>
+    <string name="chart_range_7d">7 Tage</string>
+    <string name="chart_range_30d">30 Tage</string>
+    <string name="chart_range_90d">90 Tage</string>
+    <string name="chart_range_all">Alle</string>
+    <string name="chart_empty_title">Keine Messungen</string>
+    <string name="chart_empty_body">In diesem Zeitraum sind noch keine gespeicherten Messungen vorhanden.</string>
+    <string name="chart_bp_title">Blutdruckverlauf</string>
+    <string name="chart_pulse_chip">Puls</string>
+    <string name="chart_legend_sys">Systolisch</string>
+    <string name="chart_legend_dia">Diastolisch</string>
+    <string name="chart_legend_pulse">Puls</string>
+    <string name="chart_stat_count">Messungen</string>
+    <string name="chart_stat_avg_bp">Ø Blutdruck</string>
+    <string name="chart_stat_minmax_sys">Min / Max Sys</string>
+    <string name="chart_stat_avg_pulse">Ø Puls</string>
+    <string name="chart_stat_avg_morning">Ø Morgens</string>
+    <string name="chart_stat_avg_evening">Ø Abends</string>
+    <string name="chart_stat_avg_7d">7-Tage-Ø</string>
+    <string name="chart_weight_title">Gewichtsverlauf (kg)</string>
+    <string name="chart_stat_avg_weight">Ø Gewicht</string>
+    <string name="chart_stat_min">Min</string>
+    <string name="chart_stat_max">Max</string>
+
+    <!-- Gender & BP Categories -->
+    <string name="gender_unspecified">Keine Angabe</string>
+    <string name="gender_female">Weiblich</string>
+    <string name="gender_male">Männlich</string>
+    <string name="gender_diverse">Divers</string>
+
+    <string name="bp_cat_low">Niedrig</string>
+    <string name="bp_cat_low_short">Niedrig</string>
+    <string name="bp_cat_optimal">Optimal</string>
+    <string name="bp_cat_optimal_short">Optimal</string>
+    <string name="bp_cat_normal">Normal (Gut)</string>
+    <string name="bp_cat_normal_short">Normal</string>
+    <string name="bp_cat_high_normal">Hochnormal</string>
+    <string name="bp_cat_high_normal_short">Hochnormal</string>
+    <string name="bp_cat_grade_1">Erhöht (Grad 1)</string>
+    <string name="bp_cat_grade_1_short">Grad 1</string>
+    <string name="bp_cat_grade_2">Hoch (Grad 2)</string>
+    <string name="bp_cat_grade_2_short">Grad 2</string>
+    <string name="bp_cat_grade_3">Sehr hoch (Grad 3)</string>
+    <string name="bp_cat_grade_3_short">Grad 3</string>
+
+    <string name="bp_target_default">Richtwert (Erwachsene): Optimal &lt; 120/80 · Normal &lt; 130/85 mmHg</string>
+    <string name="bp_target_minor">Hinweis (%1$d J.): Für unter 18-Jährige gelten alters- und größenabhängige Perzentile.</string>
+    <string name="bp_target_adult">Zielbereich (%1$d J.): Optimal &lt; 120/80 · Normal &lt; 130/85 mmHg</string>
+    <string name="bp_target_senior65">Alterszielbereich (%1$d J.): Systolisch 130–139 (oder &lt; 130, falls gut verträglich) · Diastolisch &lt; 80 mmHg</string>
+    <string name="bp_target_senior80">Alterszielbereich (%1$d J.): Systolisch 130–149 · Diastolisch &lt; 80 mmHg</string>
+
+    <string name="bp_detail_minor">ESC/ESH-Erwachsenenskala (%1$s) – für Kinder/Jugendliche (%2$d J.) bitte ärztliche Perzentile verwenden.</string>
+    <string name="bp_detail_low">Werte unter 90/60 mmHg gelten als niedriger Blutdruck.</string>
+    <string name="bp_detail_low_female_note"> Bei jüngeren Frauen kommen niedrigere Ruhewerte häufiger vor und sind ohne Beschwerden oft unbedenklich.</string>
+    <string name="bp_detail_optimal">Optimaler Blutdruckbereich (&lt; 120/80 mmHg).</string>
+    <string name="bp_detail_normal">Normaler, guter Blutdruckbereich (120–129 / 80–84 mmHg).</string>
+    <string name="bp_detail_high_normal">Hochnormaler Bereich (130–139 / 85–89 mmHg) – regelmäßig beobachten.</string>
+    <string name="bp_detail_high_normal_senior">Hochnormal nach allgemeiner Skala, liegt für %1$d Jahre aber im typischen Alterszielbereich.</string>
+    <string name="bp_detail_grade_1">Leicht erhöhter Blutdruck / Hypertonie Grad 1 (140–159 / 90–99 mmHg).</string>
+    <string name="bp_detail_grade_1_senior80">Leicht erhöht nach allgemeiner Skala, liegt ab 80 Jahren oft noch im tolerierten Alterszielbereich.</string>
+    <string name="bp_detail_grade_2">Mittelgradig erhöhter Blutdruck / Hypertonie Grad 2 (160–179 / 100–109 mmHg) – ärztlich abklären.</string>
+    <string name="bp_detail_grade_3">Stark erhöhter Blutdruck / Hypertonie Grad 3 (≥ 180/110 mmHg) – zeitnah ärztlich abklären.</string>
+
+    <!-- Notifications -->
+    <string name="notif_ch_service_name">Hintergrunddienst</string>
+    <string name="notif_ch_service_desc">Dauerhafte Anzeige, solange BP Sync im Hintergrund auf das Messgerät wartet</string>
+    <string name="notif_ch_new_device_name">Neue Geräte</string>
+    <string name="notif_ch_new_device_desc">Rückfrage, ob ein neu gefundenes Blutdruckgerät hinzugefügt werden soll</string>
+    <string name="notif_ch_result_name">Messungen</string>
+    <string name="notif_ch_result_desc">Ergebnis der automatischen Synchronisation</string>
+    <string name="notif_ch_reminder_name">Mess-Erinnerungen</string>
+    <string name="notif_ch_reminder_desc">Tägliche Erinnerung an die Blutdruckmessung</string>
+    <string name="notif_service_title">BP Sync wartet auf das Blutdruckmessgerät</string>
+    <string name="notif_new_device_title">Neues Blutdruckgerät gefunden</string>
+    <string name="notif_new_device_text">%1$s als bekanntes Gerät hinzufügen und synchronisieren?</string>
+    <string name="notif_reminder_morning_title">Morgen-Messung</string>
+    <string name="notif_reminder_evening_title">Abend-Messung</string>
+    <string name="notif_reminder_body">Zeit für deine Blutdruckmessung.</string>
+
+    <!-- BLE & Sync Status / Messages -->
+    <string name="ble_status_off">Automatische Suche ist aus</string>
+    <string name="ble_status_bt_off">Bluetooth ist ausgeschaltet</string>
+    <string name="ble_status_no_scanner">Bluetooth-LE-Scanner nicht verfügbar</string>
+    <string name="ble_status_scanning">Suche Gerät … (Messung am Gerät durchführen)</string>
+    <string name="ble_status_scanning_manual">Suche nach Blutdruckmessgeräten …</string>
+    <string name="ble_status_scan_failed">Scan fehlgeschlagen (Code %1$d), neuer Versuch in 30 s</string>
+    <string name="ble_status_new_device">Neues Gerät gefunden: %1$s. Bitte bestätigen.</string>
+    <string name="ble_status_perm_missing">Bluetooth-Berechtigung fehlt</string>
+    <string name="ble_status_connecting">Gerät gefunden, verbinde …</string>
+    <string name="ble_status_connect_failed">Verbindung nicht möglich</string>
+    <string name="ble_status_connect_timeout">Zeitüberschreitung beim Verbinden, suche weiter …</string>
+    <string name="ble_status_connected">Verbunden, lese Dienste …</string>
+    <string name="ble_status_disconnected">Verbindung getrennt, suche weiter …</string>
+    <string name="ble_status_transferred">Messung übertragen</string>
+    <string name="ble_status_no_data">Keine Daten vom Gerät, suche weiter …</string>
+    <string name="ble_status_no_new_records">Keine neuen Messungen im Gerät</string>
+    <string name="ble_status_no_bp_service">Gerät bietet keinen Standard-Blutdruckdienst (0x1810). Gefundene Dienste: %1$s</string>
+    <string name="ble_status_waiting_values">Warte auf Messwerte …</string>
+    <string name="ble_status_indicate_failed">Aktivieren der Datenübertragung fehlgeschlagen (Code %1$d)</string>
+    <string name="ble_status_value_received">Messwert empfangen: %1$d/%2$d</string>
+    <string name="ble_status_unknown_format">Messwert in unbekanntem Format empfangen</string>
+    <string name="ble_clock_not_supported">Uhr stellen nicht möglich: Gerät hat keine beschreibbare Zeit-Eigenschaft</string>
+    <string name="ble_clock_write_failed">Uhr stellen fehlgeschlagen: Schreiben nicht möglich</string>
+    <string name="ble_clock_set_ok">Uhr des Geräts auf %1$s gestellt</string>
+    <string name="ble_clock_rejected">Gerät lehnt das Stellen der Uhr ab (Code %1$d)</string>
+    <string name="ble_info_service">Dienst %1$s</string>
+    <string name="ble_info_prop_read">lesen</string>
+    <string name="ble_info_prop_write">schreiben</string>
+    <string name="ble_info_prop_write_nr">schreiben ohne Antwort</string>
+    <string name="ble_info_prop_notify">Benachrichtigung</string>
+    <string name="ble_info_prop_indicate">Indikation</string>
+    <string name="ble_info_clock_possible">Uhr stellen: möglich über %1$s</string>
+    <string name="ble_info_clock_none">Uhr stellen: nicht möglich</string>
+
+    <string name="msg_ble_permission_denied">Bluetooth-Berechtigung wurde nicht erteilt</string>
+    <string name="msg_notif_permission_denied">Ohne Benachrichtigungen werden Dienst- und Messmeldungen nicht angezeigt.</string>
+    <string name="msg_service_start_failed">Hintergrunddienst konnte nicht starten: %1$s</string>
+    <string name="msg_device_added">%1$s als bekanntes Gerät hinzugefügt</string>
+    <string name="msg_device_added_wait">%1$s hinzugefügt. Die Messung wird synchronisiert, sobald das Gerät sendet.</string>
+    <string name="msg_device_ignored">%1$s wird ignoriert.</string>
+    <string name="msg_older_waiting"> %1$d ältere Messung(en) warten zur Prüfung in der App.</string>
+    <string name="msg_older_received">%1$d ältere Messung(en) empfangen – Zeiten prüfen und übernehmen.</string>
+    <string name="msg_duplicate_reading">Diese Messung (%1$s) wurde bereits importiert.</string>
+    <string name="msg_saved_and_synced">Messung %1$s gespeichert und mit Health Connect synchronisiert.%2$s</string>
+    <string name="msg_saved_only">Messung %1$s gespeichert.%2$s</string>
+    <string name="msg_saved_hc_failed">Messung %1$s gespeichert. %2$s%3$s</string>
+    <string name="msg_saved_hc_not_ready">Messung %1$s gespeichert. Health Connect ist noch nicht eingerichtet, sie wird später synchronisiert.%2$s</string>
+    <string name="msg_no_selection">Keine Messung ausgewählt</string>
+    <string name="msg_imported_and_synced">%1$d Messung(en) übernommen und mit Health Connect synchronisiert</string>
+    <string name="msg_imported_hc_failed">%1$d Messung(en) übernommen. %2$s</string>
+    <string name="msg_imported_only">%1$d Messung(en) übernommen</string>
+    <string name="msg_hc_error">Health-Connect-Fehler: %1$s</string>
+    <string name="msg_measurement_deleted">Messung gelöscht</string>
+    <string name="msg_hc_perms_denied">Health-Connect-Berechtigungen wurden nicht erteilt</string>
+    <string name="msg_hc_synced_count">%1$d Messung(en) synchronisiert</string>
+    <string name="msg_hc_already_synced">Alles bereits synchronisiert</string>
+    <string name="msg_hc_sync_disabled">Health-Connect-Synchronisation ist deaktiviert</string>
+    <string name="msg_hc_not_ready">Health Connect ist noch nicht eingerichtet</string>
+    <string name="msg_csv_exported">CSV exportiert</string>
+    <string name="msg_export_failed">Export fehlgeschlagen: %1$s</string>
+    <string name="msg_csv_empty">Keine gültigen Messungen in der CSV-Datei gefunden</string>
+    <string name="msg_csv_import_failed">CSV-Import fehlgeschlagen: %1$s</string>
+    <string name="msg_csv_imported_count">%1$d Messung(en) importiert</string>
+    <string name="msg_csv_duplicates_count">%1$d bereits vorhanden</string>
+    <string name="msg_csv_invalid_count">%1$d ungültig</string>
+    <string name="msg_csv_synced_suffix">mit Health Connect synchronisiert</string>
+    <string name="msg_pdf_no_data">Keine Messungen für den Arztbericht vorhanden</string>
+    <string name="msg_pdf_no_data_range">Keine Messungen im gewählten Zeitraum vorhanden</string>
+    <string name="msg_pdf_saved">Arztbericht (PDF) gespeichert</string>
+    <string name="msg_pdf_export_failed">PDF-Export fehlgeschlagen: %1$s</string>
+    <string name="msg_pdf_create_failed">PDF-Erstellung fehlgeschlagen: %1$s</string>
+    <string name="msg_file_open_failed">Datei konnte nicht geöffnet werden</string>
+    <string name="msg_file_read_failed">Datei konnte nicht gelesen werden</string>
+
+    <!-- PDF Report -->
+    <string name="pdf_title">Blutdruck-Arztbericht</string>
+    <string name="pdf_subtitle">Zeitraum: %1$s – %2$s (%3$d Messungen)   ·   Erstellt am %4$s</string>
+    <string name="pdf_patient_header">Patientendaten</string>
+    <string name="pdf_patient_header_named">Patientendaten – %1$s</string>
+    <string name="pdf_patient_line">Geburtsdatum: %1$s   ·   Geschlecht: %2$s   ·   Gewicht: %3$s</string>
+    <string name="pdf_patient_age_suffix"> (%1$d J.)</string>
+    <string name="pdf_patient_med_none">Keine angegeben</string>
+    <string name="pdf_patient_med_line">Medikation: %1$s   ·   %2$s</string>
+    <string name="pdf_summary_header">Zusammenfassung</string>
+    <string name="pdf_summary_avg_bp">Ø Blutdruck: %1$d/%2$d mmHg</string>
+    <string name="pdf_summary_morning">Morgens: %1$d/%2$d (%3$d×)</string>
+    <string name="pdf_summary_evening">Abends: %1$d/%2$d (%3$d×)</string>
+    <string name="pdf_summary_7d">7-Tage-Ø: %1$d/%2$d</string>
+    <string name="pdf_summary_pulse">Ø Puls: %1$d bpm (%2$d–%3$d)</string>
+    <string name="pdf_summary_pulse_none">Puls: –</string>
+    <string name="pdf_summary_weight">   ·   Ø Gewicht: %1$s</string>
+    <string name="pdf_summary_ranges">Sys: %1$d–%2$d · Dia: %3$d–%4$d mmHg   ·   %5$s%6$s</string>
+    <string name="pdf_summary_med_taken">Med. eingenommen: %1$d/%2$d</string>
+    <string name="pdf_summary_irregular">Unregelm. Puls: %1$d</string>
+    <string name="pdf_chart_header">Blutdruck- und Pulsverlauf</string>
+    <string name="pdf_col_datetime">Datum &amp; Uhrzeit</string>
+    <string name="pdf_col_bp">mmHg</string>
+    <string name="pdf_col_pulse">Puls</string>
+    <string name="pdf_col_weight">Gewicht</string>
+    <string name="pdf_col_category">Bereich</string>
+    <string name="pdf_col_med_note">Medikation / Notiz</string>
+    <string name="pdf_footer">BP Sync · Einordnung nach ESC/ESH-Leitlinie · * = unregelmäßiger Puls · ✓/✗ = Medikament eingenommen</string>
+    <string name="pdf_page_number">Seite %1$d / %2$d</string>
+</resources>

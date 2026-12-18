@@ -19,6 +19,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
+import de.bpsync.R
+import de.bpsync.data.AppLocale
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,7 +34,7 @@ import java.util.UUID
 data class FoundDevice(val name: String?, val address: String, val bonded: Boolean = false)
 
 data class BleUiState(
-    val status: String = "Automatische Suche ist aus",
+    val status: String = "",
     /** Ein BLE-Scan läuft gerade (automatische Suche oder Geräteliste). */
     val scanning: Boolean = false,
     val connected: Boolean = false,
@@ -92,9 +94,13 @@ class BpBleManager(private val context: Context) {
         private const val NEW_DEVICE_REPEAT_MS = 10 * 60_000L
     }
 
+    private fun str(resId: Int, vararg args: Any): String =
+        AppLocale.wrap(context).getString(resId, *args)
+
     private val prefs = context.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(
         BleUiState(
+            status = str(R.string.ble_status_off),
             deviceInfo = prefs.getString("last_device_info", "").orEmpty(),
             batteryPercent = prefs.getInt("last_battery_percent", -1).takeIf { it in 0..100 },
         ),
@@ -160,9 +166,10 @@ class BpBleManager(private val context: Context) {
     /** Beendet Dauersuche und eine laufende Verbindung. */
     fun stopAuto() {
         autoOn = false
-        if (gatt != null) endSession("Automatische Suche ist aus", 0)
+        val off = str(R.string.ble_status_off)
+        if (gatt != null) endSession(off, 0)
         refreshScan()
-        _state.update { it.copy(auto = false, status = "Automatische Suche ist aus") }
+        _state.update { it.copy(auto = false, status = off) }
     }
 
     /** Geräteliste: zeigt Geräte in der Nähe an, solange der Dialog offen ist. */
@@ -221,7 +228,7 @@ class BpBleManager(private val context: Context) {
 
         override fun onScanFailed(errorCode: Int) {
             scanRunning = false
-            _state.update { it.copy(scanning = false, status = "Scan fehlgeschlagen (Code $errorCode), neuer Versuch in 30 s") }
+            _state.update { it.copy(scanning = false, status = str(R.string.ble_status_scan_failed, errorCode)) }
             if (autoOn || dialogScan) handler.postDelayed(rescan, SCAN_RETRY_MS)
         }
     }
@@ -243,7 +250,7 @@ class BpBleManager(private val context: Context) {
         if (now - (askedAt[d.address] ?: 0L) < NEW_DEVICE_REPEAT_MS) return
         askedAt[d.address] = now
         _newDevices.tryEmit(d)
-        _state.update { it.copy(status = "Neues Gerät gefunden: ${d.name ?: d.address}. Bitte bestätigen.") }
+        _state.update { it.copy(status = str(R.string.ble_status_new_device, d.name ?: d.address)) }
     }
 
     /**
@@ -268,7 +275,7 @@ class BpBleManager(private val context: Context) {
         if (scanRunning) return
         val ad = adapter
         if (ad == null || !ad.isEnabled) {
-            _state.update { it.copy(status = "Bluetooth ist ausgeschaltet") }
+            _state.update { it.copy(status = str(R.string.ble_status_bt_off)) }
             return
         }
         val scanner = ad.bluetoothLeScanner ?: return
@@ -284,11 +291,11 @@ class BpBleManager(private val context: Context) {
             _state.update {
                 it.copy(
                     scanning = true,
-                    status = if (autoOn && !inCooldown) "Suche Gerät … (Messung am Gerät durchführen)" else it.status,
+                    status = if (autoOn && !inCooldown) str(R.string.ble_status_scanning) else it.status,
                 )
             }
         } catch (e: SecurityException) {
-            _state.update { it.copy(status = "Bluetooth-Berechtigung fehlt") }
+            _state.update { it.copy(status = str(R.string.ble_status_perm_missing)) }
         }
     }
 
@@ -306,19 +313,19 @@ class BpBleManager(private val context: Context) {
 
     private val connectTimeout = Runnable {
         if (gatt != null && !_state.value.connected) {
-            endSession("Verbindung ohne Antwort, suche weiter …", 0)
+            endSession(str(R.string.ble_status_connect_timeout), 0)
         }
     }
 
     private val dataTimeout = Runnable {
         if (gatt != null && !sessionGotData) {
-            endSession("Keine Daten vom Gerät, suche weiter …", COOLDOWN_NO_RECORDS_MS)
+            endSession(str(R.string.ble_status_no_data), COOLDOWN_NO_RECORDS_MS)
         }
     }
 
     private val finishSoon = Runnable {
-        if (sessionGotData) endSession("Messung übertragen", COOLDOWN_AFTER_DATA_MS)
-        else endSession("Keine neuen Messungen im Gerät", COOLDOWN_NO_RECORDS_MS)
+        if (sessionGotData) endSession(str(R.string.ble_status_transferred), COOLDOWN_AFTER_DATA_MS)
+        else endSession(str(R.string.ble_status_no_new_records), COOLDOWN_NO_RECORDS_MS)
     }
 
     private fun scheduleFinish(delayMs: Long) {
@@ -331,12 +338,12 @@ class BpBleManager(private val context: Context) {
         synchronized(ops) { ops.clear(); busy = false }
         sessionGotData = false
         lastDeviceName = name
-        _state.update { it.copy(status = "Gerät gefunden, verbinde …") }
+        _state.update { it.copy(status = str(R.string.ble_status_connecting)) }
         // autoConnect = false: direkter, schneller Verbindungsaufbau, passend für ein Gerät,
         // das nach der Messung nur kurz sendet. createBond() wird bewusst nie aufgerufen.
         gatt = dev.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) {
-            endSession("Verbindung nicht möglich", 0)
+            endSession(str(R.string.ble_status_connect_failed), 0)
             return
         }
         handler.postDelayed(connectTimeout, CONNECT_TIMEOUT_MS)
@@ -363,7 +370,7 @@ class BpBleManager(private val context: Context) {
         handler.postDelayed(rescan, RESCAN_DELAY_MS)
         handler.postDelayed({
             if (autoOn && gatt == null && !_state.value.connected) {
-                _state.update { it.copy(status = "Suche Gerät … (Messung am Gerät durchführen)") }
+                _state.update { it.copy(status = str(R.string.ble_status_scanning)) }
             }
         }, wait)
     }
@@ -456,7 +463,7 @@ class BpBleManager(private val context: Context) {
         val type = if (noResponseOnly) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         val ok = writeCharacteristic(g, target.ch, ClockEncoder.encode(target.kind, LocalDateTime.now()), type)
-        if (!ok) _state.update { it.copy(clockStatus = "Uhr stellen fehlgeschlagen: Schreiben nicht möglich") }
+        if (!ok) _state.update { it.copy(clockStatus = str(R.string.ble_clock_write_failed)) }
         return ok
     }
 
@@ -471,25 +478,25 @@ class BpBleManager(private val context: Context) {
 
     private fun describeProps(p: Int): String {
         val names = mutableListOf<String>()
-        if (p and BluetoothGattCharacteristic.PROPERTY_READ != 0) names += "lesen"
-        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) names += "schreiben"
-        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) names += "schreiben ohne Antwort"
-        if (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) names += "Benachrichtigung"
-        if (p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) names += "Indikation"
+        if (p and BluetoothGattCharacteristic.PROPERTY_READ != 0) names += str(R.string.ble_info_prop_read)
+        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) names += str(R.string.ble_info_prop_write)
+        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) names += str(R.string.ble_info_prop_write_nr)
+        if (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) names += str(R.string.ble_info_prop_notify)
+        if (p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) names += str(R.string.ble_info_prop_indicate)
         return names.joinToString(", ")
     }
 
     /** Textliste aller Dienste und Eigenschaften des Geräts, zur Diagnose in der App. */
     private fun describeServices(g: BluetoothGatt, clock: ClockTarget?): String = buildString {
         for (s in g.services) {
-            appendLine("Dienst ${shortUuid(s.uuid)}")
+            appendLine(str(R.string.ble_info_service, shortUuid(s.uuid)))
             for (c in s.characteristics) {
                 appendLine("  ${shortUuid(c.uuid)}: ${describeProps(c.properties)}")
             }
         }
         append(
-            if (clock != null) "Uhr stellen: möglich über ${shortUuid(clock.ch.uuid)}"
-            else "Uhr stellen: nicht möglich (keine beschreibbare Zeit-Eigenschaft)",
+            if (clock != null) str(R.string.ble_info_clock_possible, shortUuid(clock.ch.uuid))
+            else str(R.string.ble_info_clock_none),
         )
     }
 
@@ -507,13 +514,13 @@ class BpBleManager(private val context: Context) {
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
                         handler.removeCallbacks(connectTimeout)
-                        _state.update { it.copy(connected = true, status = "Verbunden, lese Messwerte …") }
+                        _state.update { it.copy(connected = true, status = str(R.string.ble_status_connected)) }
                         handler.postDelayed(dataTimeout, DATA_TIMEOUT_MS)
                         g.discoverServices()
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
-                        if (sessionGotData) endSession("Messung übertragen", COOLDOWN_AFTER_DATA_MS)
-                        else endSession("Verbindung getrennt, suche weiter …", 0)
+                        if (sessionGotData) endSession(str(R.string.ble_status_transferred), COOLDOWN_AFTER_DATA_MS)
+                        else endSession(str(R.string.ble_status_disconnected), 0)
                     }
                 }
             }
@@ -531,12 +538,12 @@ class BpBleManager(private val context: Context) {
                 if (service == null || measurement == null) {
                     val list = g.services.joinToString(", ") { it.uuid.toString().substring(0, 8) }
                     endSession(
-                        "Gerät bietet keinen Standard-Blutdruckdienst (0x1810). Gefundene Dienste: $list",
+                        str(R.string.ble_status_no_bp_service, list),
                         COOLDOWN_NO_SERVICE_MS,
                     )
                     return@post
                 }
-                _state.update { it.copy(status = "Warte auf Messwerte …") }
+                _state.update { it.copy(status = str(R.string.ble_status_waiting_values)) }
                 enqueue(enableIndication(measurement))
                 val racp = service.getCharacteristic(RACP)
                 if (racp != null) {
@@ -554,7 +561,7 @@ class BpBleManager(private val context: Context) {
                         enqueue { gg -> writeClock(gg, clock) }
                     } else {
                         _state.update {
-                            it.copy(clockStatus = "Uhr stellen nicht möglich: Gerät hat keine beschreibbare Zeit-Eigenschaft")
+                            it.copy(clockStatus = str(R.string.ble_clock_not_supported))
                         }
                     }
                 }
@@ -567,7 +574,7 @@ class BpBleManager(private val context: Context) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     // 5 = Authentifizierung, 15 = Verschlüsselung nötig: das Gerät verlangt dann doch eine Kopplung
                     _state.update {
-                        it.copy(status = "Aktivieren der Datenübertragung fehlgeschlagen (Code $status)")
+                        it.copy(status = str(R.string.ble_status_indicate_failed, status))
                     }
                 }
                 opDone()
@@ -579,9 +586,9 @@ class BpBleManager(private val context: Context) {
                 if (g !== gatt) return@post
                 if (ch.uuid == CURRENT_TIME || ch.uuid == DATE_TIME) {
                     val result = if (status == BluetoothGatt.GATT_SUCCESS) {
-                        "Uhr des Geräts auf ${LocalDateTime.now().format(clockFormat)} gestellt"
+                        str(R.string.ble_clock_set_ok, LocalDateTime.now().format(clockFormat))
                     } else {
-                        "Gerät lehnt das Stellen der Uhr ab (Code $status)"
+                        str(R.string.ble_clock_rejected, status)
                     }
                     _state.update { it.copy(clockStatus = result) }
                 }
@@ -636,10 +643,10 @@ class BpBleManager(private val context: Context) {
                     sessionGotData = true
                     handler.removeCallbacks(dataTimeout)
                     _measurements.tryEmit(m)
-                    _state.update { it.copy(status = "Messwert empfangen: ${m.systolic}/${m.diastolic}") }
+                    _state.update { it.copy(status = str(R.string.ble_status_value_received, m.systolic, m.diastolic)) }
                     scheduleFinish(FINISH_DELAY_MS)
                 } else {
-                    _state.update { it.copy(status = "Messwert in unbekanntem Format empfangen") }
+                    _state.update { it.copy(status = str(R.string.ble_status_unknown_format)) }
                 }
             }
             RACP -> {
