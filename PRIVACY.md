@@ -53,4 +53,4 @@ You can delete individual measurements at any time inside the app. Clearing the 
 
 ## 7. Contact
 
-BP Sync is developed and maintained as an open-source project by Steffen Sindzinski. If you have questions about privacy or this application, please reach out via the project’s source repository.
+BP Sync is developed and maintained as an open-source project by Steffen Sindzinski. If you have questions about privacy or this application, please contact **bpsync.app@gmail.com** or reach out via the project’s source repository.

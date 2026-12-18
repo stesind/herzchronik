@@ -33,11 +33,13 @@
     <string name="menu_csv_import">CSV import</string>
     <string name="menu_readme">README</string>
     <string name="menu_privacy">Privacy Policy</string>
+    <string name="menu_imprint">Legal Notice</string>
     <string name="menu_license">License</string>
 
     <!-- Document viewer -->
     <string name="doc_readme_title">README</string>
     <string name="doc_privacy_title">Privacy Policy</string>
+    <string name="doc_imprint_title">Legal Notice</string>
     <string name="doc_license_title">License &amp; Notices</string>
     <string name="doc_license_tab_app">BP Sync (GPL-3.0)</string>
     <string name="doc_license_tab_third_party">Third-Party (Apache 2.0)</string>
