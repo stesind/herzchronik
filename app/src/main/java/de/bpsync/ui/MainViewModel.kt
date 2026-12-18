@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.bpsync.BpApp
 import de.bpsync.data.CsvExporter
+import de.bpsync.data.CsvImporter
 import de.bpsync.data.Gender
 import de.bpsync.data.Measurement
 import de.bpsync.data.PdfReportExporter
@@ -409,6 +410,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _message.value = "CSV exportiert"
             } catch (e: Exception) {
                 _message.value = "Export fehlgeschlagen: ${e.message}"
+            }
+        }
+    }
+
+    fun importCsv(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader(Charsets.UTF_8).readText()
+                    } ?: error("Datei konnte nicht gelesen werden")
+                }
+                val parsed = CsvImporter.parse(text)
+                if (parsed.measurements.isEmpty()) {
+                    _message.value = "Keine gültigen Messungen in der CSV-Datei gefunden"
+                    return@launch
+                }
+                val ids = dao.insertAll(parsed.measurements)
+                val inserted = ids.count { it != -1L }
+                val duplicates = parsed.measurements.size - inserted
+                val syncOutcome = if (inserted > 0) syncUnsynced() else SyncOutcome.NothingToDo
+                val details = buildList {
+                    add("$inserted Messung(en) importiert")
+                    if (duplicates > 0) add("$duplicates bereits vorhanden")
+                    if (parsed.skippedRows > 0) add("${parsed.skippedRows} ungültig")
+                    if (syncOutcome is SyncOutcome.Synced) add("mit Health Connect synchronisiert")
+                }.joinToString(" · ")
+                _message.value = details
+            } catch (e: Exception) {
+                _message.value = "CSV-Import fehlgeschlagen: ${e.message}"
             }
         }
     }

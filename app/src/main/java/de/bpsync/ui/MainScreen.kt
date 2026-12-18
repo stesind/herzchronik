@@ -207,6 +207,10 @@ fun MainScreen(vm: MainViewModel) {
         ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri -> uri?.let { vm.exportCsv(it) } }
 
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { vm.importCsv(it) } }
+
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri -> uri?.let { vm.exportPdfReport(it, pendingPdfDays) } }
@@ -338,6 +342,13 @@ fun MainScreen(vm: MainViewModel) {
                                         onClick = {
                                             showMenu = false
                                             exportLauncher.launch("blutdruck_${LocalDate.now()}.csv")
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("CSV-Import") },
+                                        onClick = {
+                                            showMenu = false
+                                            importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
                                         },
                                     )
                                 }
