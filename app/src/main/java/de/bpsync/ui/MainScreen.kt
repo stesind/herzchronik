@@ -9,31 +9,37 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -82,7 +88,8 @@ fun MainScreen(vm: MainViewModel) {
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
-    var showInfo by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -171,191 +178,194 @@ fun MainScreen(vm: MainViewModel) {
         ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri -> uri?.let { vm.exportCsv(it) } }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("BP Sync") },
-                actions = {
-                    TextButton(onClick = { exportLauncher.launch("blutdruck_${LocalDate.now()}.csv") }) {
-                        Text("CSV-Export")
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // ---------- Gerät ----------
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Blutdruckmessgerät", style = MaterialTheme.typography.titleMedium)
-                        if (known.isEmpty()) {
-                            Text("Noch kein bekanntes Gerät.")
-                        } else {
-                            known.forEach { d ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(d.name ?: "Unbekannt", style = MaterialTheme.typography.titleSmall)
-                                        Text(d.address, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    TextButton(onClick = { vm.removeKnownDevice(d.address) }) { Text("Entfernen") }
-                                }
-                            }
-                        }
-                        Text(ble.status, style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = mode == ImportMode.CURRENT,
-                                onClick = { vm.setMode(ImportMode.CURRENT) },
-                                label = { Text("Aktuelle Messung") },
-                            )
-                            FilterChip(
-                                selected = mode == ImportMode.HISTORY,
-                                onClick = { vm.setMode(ImportMode.HISTORY) },
-                                label = { Text("Historie") },
-                            )
-                        }
-                        Text(
-                            if (mode == ImportMode.CURRENT)
-                                "Datum und Uhrzeit werden automatisch auf den Zeitpunkt des Empfangs gesetzt."
-                            else
-                                "Alle Messungen im Gerät werden eingelesen; Datum/Uhrzeit kannst du vor dem Import anpassen.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = autoEnabled,
-                                onCheckedChange = { vm.setAutoEnabled(it) },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Dauernd nach dem Gerät suchen (solange die App offen ist)")
-                        }
-                        Text(
-                            "Das Gerät muss nicht gekoppelt werden. Sobald eine Messung beendet ist, verbindet sich " +
-                                "die App mit einem bekannten Gerät und holt die Daten ab. Ein neues Blutdruckgerät " +
-                                "wird nie automatisch verbunden: Die App fragt zuerst, ob sie es hinzufügen soll, " +
-                                "und synchronisiert erst danach.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = serviceEnabled,
-                                onCheckedChange = { on ->
-                                    if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
-                                    else vm.setServiceEnabled(false)
-                                },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Im Hintergrund auf das Gerät warten (Hintergrunddienst)")
-                        }
-                        Text(
-                            "Auch bei geschlossener App: Sobald ein bekanntes Gerät sendet, speichert die App die " +
-                                "neueste Messung und synchronisiert sie mit Health Connect. Dafür zeigt Android eine " +
-                                "dauerhafte Benachrichtigung. Ältere Messungen im Gerät liest der Modus „Historie“ in " +
-                                "der offenen App ein.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (serviceEnabled && !notificationsEnabled) {
-                            Text(
-                                "Benachrichtigungen sind deaktiviert – Android blendet die Hintergrunddienst- und " +
-                                    "Ergebnis-Benachrichtigungen daher aus.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    val needsRuntimeGrant = Build.VERSION.SDK_INT >= 33 &&
-                                        ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS,
-                                        ) != PackageManager.PERMISSION_GRANTED
-                                    if (needsRuntimeGrant) {
-                                        openSettingsIfDenied = true
-                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        openNotificationSettings(context)
-                                    }
-                                }) { Text("Benachrichtigungen erlauben") }
-                                TextButton(onClick = { openNotificationSettings(context) }) {
-                                    Text("Einstellungen")
-                                }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = clockSync, onCheckedChange = { vm.setClockSync(it) })
-                            Spacer(Modifier.width(8.dp))
-                            Text("Uhr des Geräts bei jeder Verbindung auf Handyzeit stellen")
-                        }
-                        if (ble.clockStatus.isNotEmpty()) {
-                            Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                withBle { vm.startScan(); showScan = true }
-                            }) { Text("Gerät manuell auswählen") }
-                            if (ble.deviceInfo.isNotEmpty()) {
-                                TextButton(onClick = { showInfo = !showInfo }) {
-                                    Text(if (showInfo) "Geräteinfo verbergen" else "Geräteinfo anzeigen")
-                                }
-                            }
-                        }
-                        if (showInfo && ble.deviceInfo.isNotEmpty()) {
-                            Text(
-                                ble.deviceInfo,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            )
-                        }
-                    }
-                }
-            }
+    fun requestNotificationsFromButton() {
+        val needsRuntimeGrant = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsRuntimeGrant) {
+            openSettingsIfDenied = true
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openNotificationSettings(context)
+        }
+    }
 
-            // ---------- Health Connect ----------
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
-                        when (hcState) {
-                            HcState.CHECKING -> Text("Prüfe …")
-                            HcState.UNAVAILABLE -> Text("Health Connect ist auf diesem Gerät nicht verfügbar.")
-                            HcState.UPDATE_REQUIRED -> {
-                                Text("Health Connect muss installiert bzw. aktualisiert werden.")
-                                Button(onClick = {
-                                    context.startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("market://details?id=com.google.android.apps.healthdata"),
-                                        ),
-                                    )
-                                }) { Text("Im Play Store öffnen") }
+    fun openHcPlayStore() {
+        context.startActivity(
+            Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("market://details?id=com.google.android.apps.healthdata"),
+            ),
+        )
+    }
+
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
+
+    if (showSettings) {
+        SettingsScreen(
+            known = known,
+            ble = ble,
+            autoEnabled = autoEnabled,
+            serviceEnabled = serviceEnabled,
+            notificationsEnabled = notificationsEnabled,
+            clockSync = clockSync,
+            hcState = hcState,
+            writePulse = writePulse,
+            snackbar = snackbar,
+            onBack = { showSettings = false },
+            onAutoEnabledChange = { vm.setAutoEnabled(it) },
+            onServiceEnabledChange = { on ->
+                if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
+                else vm.setServiceEnabled(false)
+            },
+            onRequestNotifications = { requestNotificationsFromButton() },
+            onOpenNotificationSettings = { openNotificationSettings(context) },
+            onClockSyncChange = { vm.setClockSync(it) },
+            onRemoveKnownDevice = { vm.removeKnownDevice(it) },
+            onManualScan = { withBle { vm.startScan(); showScan = true } },
+            onOpenHcPlayStore = { openHcPlayStore() },
+            onRequestHcPermissions = { hcLauncher.launch(vm.hcPermissions) },
+            onWritePulseChange = { vm.setWritePulse(it) },
+            onSyncNow = { vm.syncNow() },
+        )
+    } else {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("BP Sync") },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { showMenu = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "Menü",
+                                )
                             }
-                            HcState.NEEDS_PERMISSION -> {
-                                Text("Zugriff auf Blutdruck und Herzfrequenz ist noch nicht erteilt.")
-                                Button(onClick = { hcLauncher.launch(vm.hcPermissions) }) {
-                                    Text("Berechtigungen erteilen")
+                            DropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Einstellungen") },
+                                    onClick = {
+                                        showMenu = false
+                                        showSettings = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("CSV-Export") },
+                                    onClick = {
+                                        showMenu = false
+                                        exportLauncher.launch("blutdruck_${LocalDate.now()}.csv")
+                                    },
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // ---------- Status & Modus ----------
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Blutdruckmessgerät", style = MaterialTheme.typography.titleMedium)
+                            if (known.isEmpty()) {
+                                Text("Noch kein bekanntes Gerät.")
+                                OutlinedButton(onClick = {
+                                    withBle { vm.startScan(); showScan = true }
+                                }) { Text("Gerät manuell auswählen") }
+                            } else {
+                                Text(
+                                    known.joinToString(", ") { it.name ?: it.address },
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                            }
+                            Text(ble.status, style = MaterialTheme.typography.bodySmall)
+                            if (ble.clockStatus.isNotEmpty()) {
+                                Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (serviceEnabled && !notificationsEnabled) {
+                                Text(
+                                    "Benachrichtigungen sind deaktiviert – Hintergrunddienst-Meldungen werden ausgeblendet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                OutlinedButton(onClick = { requestNotificationsFromButton() }) {
+                                    Text("Benachrichtigungen erlauben")
                                 }
                             }
-                            HcState.READY -> {
-                                Text("Verbunden. Neue Messungen werden automatisch geschrieben.")
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Switch(checked = writePulse, onCheckedChange = { vm.setWritePulse(it) })
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Puls als Herzfrequenz mitschreiben")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = mode == ImportMode.CURRENT,
+                                    onClick = { vm.setMode(ImportMode.CURRENT) },
+                                    label = { Text("Aktuelle Messung") },
+                                )
+                                FilterChip(
+                                    selected = mode == ImportMode.HISTORY,
+                                    onClick = { vm.setMode(ImportMode.HISTORY) },
+                                    label = { Text("Historie") },
+                                )
+                            }
+                            Text(
+                                if (mode == ImportMode.CURRENT)
+                                    "Datum und Uhrzeit werden automatisch auf den Zeitpunkt des Empfangs gesetzt."
+                                else
+                                    "Alle Messungen im Gerät werden eingelesen; Datum/Uhrzeit kannst du vor dem Import anpassen.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+
+                // ---------- Health Connect (kompakt) ----------
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+                            when (hcState) {
+                                HcState.CHECKING -> Text("Prüfe …")
+                                HcState.UNAVAILABLE -> Text("Health Connect ist auf diesem Gerät nicht verfügbar.")
+                                HcState.UPDATE_REQUIRED -> {
+                                    Text("Health Connect muss installiert bzw. aktualisiert werden.")
+                                    Button(onClick = { openHcPlayStore() }) { Text("Im Play Store öffnen") }
                                 }
-                                OutlinedButton(onClick = { vm.syncNow() }) { Text("Jetzt synchronisieren") }
+                                HcState.NEEDS_PERMISSION -> {
+                                    Text("Zugriff auf Blutdruck und Herzfrequenz ist noch nicht erteilt.")
+                                    Button(onClick = { hcLauncher.launch(vm.hcPermissions) }) {
+                                        Text("Berechtigungen erteilen")
+                                    }
+                                }
+                                HcState.READY -> {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "Verbunden",
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        OutlinedButton(onClick = { vm.syncNow() }) { Text("Jetzt synchronisieren") }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
             // ---------- Import-Vorschau (Historie) ----------
             if (pending.isNotEmpty()) {
@@ -443,6 +453,7 @@ fun MainScreen(vm: MainViewModel) {
                 HorizontalDivider()
             }
         }
+    }
     }
 
     // ---------- Dialoge ----------

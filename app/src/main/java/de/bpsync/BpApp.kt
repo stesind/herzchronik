@@ -51,6 +51,7 @@ class BpApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.ensureChannels(this)
+        ble.setClockSync(prefs.getBoolean("clock_sync", false))
         // Bekannte Geräte immer an den BLE-Client weiterreichen (er verbindet sich nur mit diesen).
         appScope.launch { knownDevices.known.collect { ble.setKnown(it) } }
         // Neu gefundene Blutdruckgeräte: erst fragen, dann verbinden.
