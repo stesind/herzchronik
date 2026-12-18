@@ -43,6 +43,11 @@
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
+            <!-- Verknüpfung "Zusätzliche Einstellungen in der App" in den Android-Systemeinstellungen -->
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Hintergrunddienst: wartet auf das bekannte Messgerät und synchronisiert automatisch -->

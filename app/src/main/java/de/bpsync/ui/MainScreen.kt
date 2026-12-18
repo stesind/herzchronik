@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -97,7 +98,7 @@ private val blePermissions: Array<String> =
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun MainScreen(vm: MainViewModel) {
+fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     val context = LocalContext.current
     val measurements by vm.measurements.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -116,6 +117,9 @@ fun MainScreen(vm: MainViewModel) {
     val userProfile by vm.userProfile.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
+    LaunchedEffect(openSettingsNonce) {
+        if (openSettingsNonce > 0) screen = AppScreen.SETTINGS
+    }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -155,8 +159,9 @@ fun MainScreen(vm: MainViewModel) {
         }
     }
 
-    // Benachrichtigungen (Android 13+): für Dienst-, Rückfrage- und Ergebnis-Benachrichtigungen.
+    // Benachrichtigungen (Android 13+) und Akku-Optimierung.
     var notificationsEnabled by remember { mutableStateOf(Notifications.canPost(context)) }
+    var batteryOptimizationIgnored by remember { mutableStateOf(isBatteryOptimizationIgnored(context)) }
     var openSettingsIfDenied by remember { mutableStateOf(false) }
     var afterNotifPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -195,6 +200,7 @@ fun MainScreen(vm: MainViewModel) {
     // Hintergrunddienst bei Bedarf starten. Beim Pausieren läuft nur noch der Dienst weiter.
     LifecycleResumeEffect(Unit) {
         notificationsEnabled = Notifications.canPost(context)
+        batteryOptimizationIgnored = isBatteryOptimizationIgnored(context)
         withBle { vm.onForeground() }
         onPauseOrDispose { vm.onBackground() }
     }
@@ -258,6 +264,7 @@ fun MainScreen(vm: MainViewModel) {
                 autoEnabled = autoEnabled,
                 serviceEnabled = serviceEnabled,
                 notificationsEnabled = notificationsEnabled,
+                batteryOptimizationIgnored = batteryOptimizationIgnored,
                 clockSync = clockSync,
                 hcState = hcState,
                 writeBp = writeBp,
@@ -278,6 +285,7 @@ fun MainScreen(vm: MainViewModel) {
                 },
                 onRequestNotifications = { requestNotificationsFromButton() },
                 onOpenNotificationSettings = { openNotificationSettings(context) },
+                onOpenBatterySettings = { openBatterySettings(context) },
                 onClockSyncChange = { vm.setClockSync(it) },
                 onRemoveKnownDevice = { vm.removeKnownDevice(it) },
                 onManualScan = { withBle { vm.startScan(); showScan = true } },
@@ -970,9 +978,25 @@ private fun openNotificationSettings(context: Context) {
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }.onFailure {
-        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(Uri.fromParts("package", context.packageName, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(fallback)
+        openAppDetailsSettings(context)
     }
+}
+
+private fun isBatteryOptimizationIgnored(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java)
+        ?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+private fun openBatterySettings(context: Context) {
+    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure {
+        openAppDetailsSettings(context)
+    }
+}
+
+private fun openAppDetailsSettings(context: Context) {
+    val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData(Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(fallback)
 }

@@ -70,6 +70,7 @@ fun SettingsScreen(
     autoEnabled: Boolean,
     serviceEnabled: Boolean,
     notificationsEnabled: Boolean,
+    batteryOptimizationIgnored: Boolean,
     clockSync: Boolean,
     hcState: HcState,
     writeBp: Boolean,
@@ -87,6 +88,7 @@ fun SettingsScreen(
     onServiceEnabledChange: (Boolean) -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
     onClockSyncChange: (Boolean) -> Unit,
     onRemoveKnownDevice: (String) -> Unit,
     onManualScan: () -> Unit,
@@ -274,6 +276,24 @@ fun SettingsScreen(
                                 }
                                 TextButton(onClick = onOpenNotificationSettings) {
                                     Text("Systemeinstellungen")
+                                }
+                            }
+                        }
+                        if (serviceEnabled) {
+                            if (batteryOptimizationIgnored) {
+                                Text(
+                                    "Akku-Optimierung: Uneingeschränkt ✓",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            } else {
+                                Text(
+                                    "Akku-Optimierung ist aktiv – manche Geräte (z. B. Samsung) beenden den " +
+                                        "Hintergrunddienst sonst im Standby. Für stabilen Dauerbetrieb auf „Uneingeschränkt“ stellen.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                OutlinedButton(onClick = onOpenBatterySettings) {
+                                    Text("Akku-Einstellungen öffnen")
                                 }
                             }
                         }
