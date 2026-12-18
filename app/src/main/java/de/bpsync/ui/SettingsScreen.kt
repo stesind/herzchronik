@@ -2,6 +2,8 @@ package de.bpsync.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -37,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import de.bpsync.ble.BleUiState
 import de.bpsync.ble.FoundDevice
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     known: List<FoundDevice>,
@@ -120,9 +123,9 @@ fun SettingsScreen(
                         }
                         Text(
                             "Auch bei geschlossener App: Sobald ein bekanntes Gerät sendet, speichert die App die " +
-                                "neueste Messung und synchronisiert sie mit Health Connect. Dafür zeigt Android eine " +
-                                "dauerhafte Benachrichtigung. Ältere Messungen im Gerät liest der Modus „Historie“ in " +
-                                "der offenen App ein.",
+                                "aktuelle Messung sofort und synchronisiert sie mit Health Connect. Dafür zeigt Android " +
+                                "eine dauerhafte Benachrichtigung. Kommen zusätzlich ältere Offline-Messungen mit, " +
+                                "warten diese in der App zur Prüfung und Übernahme.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         if (serviceEnabled && !notificationsEnabled) {
@@ -171,7 +174,10 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             OutlinedButton(onClick = onManualScan) { Text("Gerät manuell auswählen") }
                             if (ble.deviceInfo.isNotEmpty()) {
                                 TextButton(onClick = { showInfo = !showInfo }) {
@@ -180,11 +186,13 @@ fun SettingsScreen(
                             }
                         }
                         if (showInfo && ble.deviceInfo.isNotEmpty()) {
-                            Text(
-                                ble.deviceInfo,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                            )
+                            SelectionContainer {
+                                Text(
+                                    ble.deviceInfo,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
                         }
                     }
                 }

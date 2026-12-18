@@ -16,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +33,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -60,6 +62,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.bpsync.data.Measurement
 import de.bpsync.sync.Notifications
+import de.bpsync.sync.PendingItem
 import java.time.LocalDate
 
 private const val HOUR = 3_600_000L
@@ -72,13 +75,12 @@ private val blePermissions: Array<String> =
         arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val measurements by vm.measurements.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
-    val mode by vm.mode.collectAsStateWithLifecycle()
     val ble by vm.bleState.collectAsStateWithLifecycle()
     val hcState by vm.hcState.collectAsStateWithLifecycle()
     val known by vm.knownDevices.collectAsStateWithLifecycle()
@@ -308,25 +310,6 @@ fun MainScreen(vm: MainViewModel) {
                                     Text("Benachrichtigungen erlauben")
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = mode == ImportMode.CURRENT,
-                                    onClick = { vm.setMode(ImportMode.CURRENT) },
-                                    label = { Text("Aktuelle Messung") },
-                                )
-                                FilterChip(
-                                    selected = mode == ImportMode.HISTORY,
-                                    onClick = { vm.setMode(ImportMode.HISTORY) },
-                                    label = { Text("Historie") },
-                                )
-                            }
-                            Text(
-                                if (mode == ImportMode.CURRENT)
-                                    "Datum und Uhrzeit werden automatisch auf den Zeitpunkt des Empfangs gesetzt."
-                                else
-                                    "Alle Messungen im Gerät werden eingelesen; Datum/Uhrzeit kannst du vor dem Import anpassen.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
                         }
                     }
                 }
@@ -367,60 +350,108 @@ fun MainScreen(vm: MainViewModel) {
                     }
                 }
 
-            // ---------- Import-Vorschau (Historie) ----------
-            if (pending.isNotEmpty()) {
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                "Import prüfen (${pending.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Tippe auf eine Zeit, um Datum/Uhrzeit zu ändern. Mit den Knöpfen kannst du alle Zeiten auf einmal verschieben.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                OutlinedButton(onClick = { vm.shiftAllPending(-DAY) }) { Text("−1 Tag") }
-                                OutlinedButton(onClick = { vm.shiftAllPending(-HOUR) }) { Text("−1 Std") }
-                                OutlinedButton(onClick = { vm.shiftAllPending(HOUR) }) { Text("+1 Std") }
-                                OutlinedButton(onClick = { vm.shiftAllPending(DAY) }) { Text("+1 Tag") }
-                            }
-                            TextButton(onClick = { vm.setAllPendingToNow() }) { Text("Alle auf jetzt setzen") }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { vm.commitPending() }) { Text("Importieren") }
-                                OutlinedButton(onClick = { vm.discardPending() }) { Text("Verwerfen") }
-                            }
-                        }
-                    }
-                }
-                items(pending, key = { "p${it.key}" }) { item ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = item.selected, onCheckedChange = { vm.togglePending(item.key) })
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .clickable { editPending = item },
-                        ) {
-                            Text(
-                                "${item.raw.systolic}/${item.raw.diastolic} mmHg" +
-                                    (item.raw.pulse?.let { " · Puls $it" } ?: ""),
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(formatMillis(item.measuredAt), style = MaterialTheme.typography.bodyMedium)
-                            item.raw.deviceTime?.let {
+                // ---------- Ältere Messungen (Tabelle zum Prüfen & Übernehmen) ----------
+                if (pending.isNotEmpty()) {
+                    val selectedCount = pending.count { it.selected }
+                    val allSelected = selectedCount == pending.size
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "Gerätezeit: ${it.format(dateTimeFormat)}",
+                                    "Ältere Messungen übernehmen (${pending.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    "Tippe auf Datum/Uhrzeit einer Zeile zum Ändern und wähle aus, welche Messungen übernommen werden sollen.",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = allSelected,
+                                        onCheckedChange = { vm.toggleAllPending(it) },
+                                    )
+                                    Text(
+                                        "Messwert",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        "Datum & Uhrzeit",
+                                        modifier = Modifier.weight(1.3f),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                HorizontalDivider()
+                                pending.forEach { item ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = item.selected,
+                                            onCheckedChange = { vm.togglePending(item.key) },
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                "${item.raw.systolic}/${item.raw.diastolic}",
+                                                style = MaterialTheme.typography.titleSmall,
+                                            )
+                                            item.raw.pulse?.let {
+                                                Text("Puls $it", style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1.3f)
+                                                .clickable { editPending = item }
+                                                .padding(vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                formatMillis(item.measuredAt),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            item.raw.deviceTime?.let {
+                                                Text(
+                                                    "Gerät: ${it.format(dateTimeFormat)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    OutlinedButton(onClick = { vm.shiftAllPending(-DAY) }) { Text("−1 Tag") }
+                                    OutlinedButton(onClick = { vm.shiftAllPending(-HOUR) }) { Text("−1 Std") }
+                                    OutlinedButton(onClick = { vm.shiftAllPending(HOUR) }) { Text("+1 Std") }
+                                    OutlinedButton(onClick = { vm.shiftAllPending(DAY) }) { Text("+1 Tag") }
+                                    TextButton(onClick = { vm.setAllPendingToNow() }) { Text("Alle auf jetzt") }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Button(
+                                        onClick = { vm.commitPending() },
+                                        enabled = selectedCount > 0,
+                                    ) { Text("Übernehmen ($selectedCount)") }
+                                    OutlinedButton(onClick = { vm.discardPending() }) { Text("Verwerfen") }
+                                }
                             }
                         }
                     }
                 }
-            }
 
             // ---------- Gespeicherte Messungen ----------
             item {
