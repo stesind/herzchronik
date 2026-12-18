@@ -34,7 +34,7 @@ Android app (Kotlin, Jetpack Compose) for automatically importing blood pressure
 
 ## Privacy
 
-All measurements and settings are stored strictly locally on the device (`bpsync.db` in Room/SQLite and `SharedPreferences`) and optionally written to **Android Health Connect**. No account, no cloud, and no tracking.
+All measurements and settings are stored strictly locally on the device (`bpsync.db` in Room/SQLite and `SharedPreferences`) and optionally written to **Android Health Connect**. No account, no cloud, and no tracking – see [PRIVACY.md](PRIVACY.md) for details.
 
 ## Build & Test
 

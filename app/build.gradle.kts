@@ -69,6 +69,8 @@ androidComponents {
             sourceFiles.from(
                 rootProject.file("README.md"),
                 rootProject.file("README.de.md"),
+                rootProject.file("PRIVACY.md"),
+                rootProject.file("PRIVACY.de.md"),
                 rootProject.file("LICENSE"),
             )
         }

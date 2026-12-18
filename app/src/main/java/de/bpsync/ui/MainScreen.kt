@@ -112,7 +112,7 @@ private const val PREF_HIDE_DISCLAIMER = "hide_medical_disclaimer"
 private val dayHeaderFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val timeOnlyFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-private enum class AppScreen { MAIN, CHART, SETTINGS, README, LICENSE }
+private enum class AppScreen { MAIN, CHART, SETTINGS, README, PRIVACY, LICENSE }
 
 private val blePermissions: Array<String> =
     if (Build.VERSION.SDK_INT >= 31) {
@@ -123,7 +123,11 @@ private val blePermissions: Array<String> =
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
+fun MainScreen(
+    vm: MainViewModel,
+    openSettingsNonce: Int = 0,
+    openPrivacyNonce: Int = 0,
+) {
     val context = LocalContext.current
     val locale = AppLocale.activeLocale(context)
     val measurements by vm.measurements.collectAsStateWithLifecycle()
@@ -147,6 +151,9 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
     LaunchedEffect(openSettingsNonce) {
         if (openSettingsNonce > 0) screen = AppScreen.SETTINGS
+    }
+    LaunchedEffect(openPrivacyNonce) {
+        if (openPrivacyNonce > 0) screen = AppScreen.PRIVACY
     }
 
     val snackbar = remember { SnackbarHostState() }
@@ -299,6 +306,12 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
         AppScreen.README -> {
             DocViewerScreen(
                 docType = DocType.README,
+                onBack = { screen = AppScreen.MAIN },
+            )
+        }
+        AppScreen.PRIVACY -> {
+            DocViewerScreen(
+                docType = DocType.PRIVACY,
                 onBack = { screen = AppScreen.MAIN },
             )
         }
@@ -456,6 +469,13 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                                         onClick = {
                                             showMenu = false
                                             screen = AppScreen.README
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_privacy)) },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.PRIVACY
                                         },
                                     )
                                     DropdownMenuItem(
@@ -960,7 +980,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     }
 
     // ---------- Dialoge ----------
-    if (showDisclaimer) {
+    if (showDisclaimer && screen != AppScreen.PRIVACY) {
         var dontShowAgain by rememberSaveable { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { },

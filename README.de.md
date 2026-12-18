@@ -34,7 +34,7 @@ Android-App (Kotlin, Jetpack Compose) zum automatischen Einlesen von Blutdruckme
 
 ## Datenschutz
 
-Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät gespeichert (`bpsync.db` in Room/SQLite und `SharedPreferences`) und nur auf Wunsch an **Android Health Connect** übertragen. Es gibt kein Nutzerkonto, keine Cloud und kein Tracking.
+Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät gespeichert (`bpsync.db` in Room/SQLite und `SharedPreferences`) und nur auf Wunsch an **Android Health Connect** übertragen. Es gibt kein Nutzerkonto, keine Cloud und kein Tracking – Details siehe [PRIVACY.de.md](PRIVACY.de.md).
 
 ## Projekt bauen & testen
 
