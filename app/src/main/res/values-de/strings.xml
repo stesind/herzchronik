@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BP Sync</string>
+    <string name="app_name">CorDiary</string>
 
     <!-- Common -->
     <string name="common_back">Zurück</string>
@@ -41,7 +41,7 @@
     <string name="doc_privacy_title">Datenschutz</string>
     <string name="doc_imprint_title">Impressum</string>
     <string name="doc_license_title">Lizenz &amp; Hinweise</string>
-    <string name="doc_license_tab_app">BP Sync (GPL-3.0)</string>
+    <string name="doc_license_tab_app">CorDiary (GPL-3.0)</string>
     <string name="doc_license_tab_third_party">Drittanbieter (Apache 2.0)</string>
     <string name="doc_license_header">GNU General Public License v3.0 or later</string>
     <string name="doc_license_copyright">Copyright © 2026 Steffen Sindzinski</string>
@@ -272,14 +272,14 @@
 
     <!-- Notifications -->
     <string name="notif_ch_service_name">Hintergrunddienst</string>
-    <string name="notif_ch_service_desc">Dauerhafte Anzeige, solange BP Sync im Hintergrund auf das Messgerät wartet</string>
+    <string name="notif_ch_service_desc">Dauerhafte Anzeige, solange CorDiary im Hintergrund auf das Messgerät wartet</string>
     <string name="notif_ch_new_device_name">Neue Geräte</string>
     <string name="notif_ch_new_device_desc">Rückfrage, ob ein neu gefundenes Blutdruckgerät hinzugefügt werden soll</string>
     <string name="notif_ch_result_name">Messungen</string>
     <string name="notif_ch_result_desc">Ergebnis der automatischen Synchronisation</string>
     <string name="notif_ch_reminder_name">Mess-Erinnerungen</string>
     <string name="notif_ch_reminder_desc">Tägliche Erinnerung an die Blutdruckmessung</string>
-    <string name="notif_service_title">BP Sync wartet auf das Blutdruckmessgerät</string>
+    <string name="notif_service_title">CorDiary wartet auf das Blutdruckmessgerät</string>
     <string name="notif_new_device_title">Neues Blutdruckgerät gefunden</string>
     <string name="notif_new_device_text">%1$s als bekanntes Gerät hinzufügen und synchronisieren?</string>
     <string name="notif_reminder_morning_title">Morgen-Messung</string>
@@ -388,6 +388,6 @@
     <string name="pdf_col_weight">Gewicht</string>
     <string name="pdf_col_category">Bereich</string>
     <string name="pdf_col_med_note">Medikation / Notiz</string>
-    <string name="pdf_footer">BP Sync · Einordnung nach ESC/ESH-Leitlinie · * = unregelmäßiger Puls · ✓/✗ = Medikament eingenommen</string>
+    <string name="pdf_footer">CorDiary · Einordnung nach ESC/ESH-Leitlinie · * = unregelmäßiger Puls · ✓/✗ = Medikament eingenommen</string>
     <string name="pdf_page_number">Seite %1$d / %2$d</string>
 </resources>
