@@ -237,6 +237,7 @@ fun MainScreen(vm: MainViewModel) {
             onBirthDateChange = { vm.setBirthDate(it) },
             onGenderChange = { vm.setGender(it) },
             onWeightChange = { vm.setWeightKg(it) },
+            onMedicationChange = { vm.setMedication(it) },
             onAutoEnabledChange = { vm.setAutoEnabled(it) },
             onServiceEnabledChange = { on ->
                 if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
@@ -404,6 +405,15 @@ fun MainScreen(vm: MainViewModel) {
                                     onDecrease = { vm.stepMeasurementWeight(latest, -1) },
                                     onIncrease = { vm.stepMeasurementWeight(latest, +1) },
                                 )
+                                val latestMed = latest.medication
+                                    ?: userProfile.medication.trim().takeIf { it.isNotEmpty() }
+                                if (latestMed != null) {
+                                    MedicationTakenRow(
+                                        medication = latestMed,
+                                        taken = latest.medicationTaken,
+                                        onTakenChange = { vm.setMeasurementMedicationTaken(latest, it) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -549,7 +559,9 @@ fun MainScreen(vm: MainViewModel) {
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
-                            formatMillis(m.measuredAt) + (m.weightKg?.let { " · ${formatWeight(it)}" } ?: ""),
+                            formatMillis(m.measuredAt) +
+                                (m.weightKg?.let { " · ${formatWeight(it)}" } ?: "") +
+                                if (m.medicationTaken) " · Med. ✓" else "",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -661,6 +673,14 @@ fun MainScreen(vm: MainViewModel) {
                         onDecrease = { vm.stepMeasurementWeight(m, -1) },
                         onIncrease = { vm.stepMeasurementWeight(m, +1) },
                     )
+                    val detailMed = m.medication ?: userProfile.medication.trim().takeIf { it.isNotEmpty() }
+                    if (detailMed != null) {
+                        MedicationTakenRow(
+                            medication = detailMed,
+                            taken = m.medicationTaken,
+                            onTakenChange = { vm.setMeasurementMedicationTaken(m, it) },
+                        )
+                    }
                     HorizontalDivider()
                     Text(formatMillis(m.measuredAt))
                     Text("Quelle: ${m.source}", style = MaterialTheme.typography.bodySmall)
@@ -787,6 +807,29 @@ private fun WeightStepperRow(
             onClick = onIncrease,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) { Text("+0,1") }
+    }
+}
+
+@Composable
+private fun MedicationTakenRow(
+    medication: String,
+    taken: Boolean,
+    onTakenChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onTakenChange(!taken) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = taken,
+            onCheckedChange = onTakenChange,
+        )
+        Column(Modifier.weight(1f)) {
+            Text("Medikament eingenommen", style = MaterialTheme.typography.bodyMedium)
+            Text(medication, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

@@ -74,6 +74,7 @@ fun SettingsScreen(
     onBirthDateChange: (LocalDate?) -> Unit,
     onGenderChange: (Gender) -> Unit,
     onWeightChange: (Float?) -> Unit,
+    onMedicationChange: (String) -> Unit,
     onAutoEnabledChange: (Boolean) -> Unit,
     onServiceEnabledChange: (Boolean) -> Unit,
     onRequestNotifications: () -> Unit,
@@ -178,6 +179,19 @@ fun SettingsScreen(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = userProfile.medication,
+                            onValueChange = onMedicationChange,
+                            label = { Text("Medikation") },
+                            placeholder = { Text("z. B. Ramipril 5 mg") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            "Die hier hinterlegte Medikation wird automatisch zu jeder neuen Messung gespeichert.",
+                            style = MaterialTheme.typography.bodySmall,
                         )
 
                         Text(

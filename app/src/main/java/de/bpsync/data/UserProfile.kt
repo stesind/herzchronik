@@ -34,6 +34,7 @@ data class UserProfile(
     val birthDate: LocalDate? = null,
     val gender: Gender = Gender.UNSPECIFIED,
     val weightKg: Float? = null,
+    val medication: String = "",
 ) {
     fun ageYears(today: LocalDate = LocalDate.now()): Int? {
         val bd = birthDate ?: return null
@@ -69,16 +70,23 @@ class UserProfileStore(context: Context) {
         _profile.value = _profile.value.copy(weightKg = rounded)
     }
 
+    fun setMedication(medication: String) {
+        prefs.edit().putString(KEY_MEDICATION, medication).apply()
+        _profile.value = _profile.value.copy(medication = medication)
+    }
+
     private fun read(): UserProfile {
         val bd = prefs.getString(KEY_BIRTH_DATE, null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val gender = Gender.fromKey(prefs.getString(KEY_GENDER, null))
         val weight = if (prefs.contains(KEY_WEIGHT_KG)) prefs.getFloat(KEY_WEIGHT_KG, -1f).takeIf { it > 0f } else null
-        return UserProfile(birthDate = bd, gender = gender, weightKg = weight)
+        val medication = prefs.getString(KEY_MEDICATION, "").orEmpty()
+        return UserProfile(birthDate = bd, gender = gender, weightKg = weight, medication = medication)
     }
 
     private companion object {
         const val KEY_BIRTH_DATE = "profile_birth_date"
         const val KEY_GENDER = "profile_gender"
         const val KEY_WEIGHT_KG = "profile_weight_kg"
+        const val KEY_MEDICATION = "profile_medication"
     }
 }
