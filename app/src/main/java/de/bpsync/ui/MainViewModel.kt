@@ -212,7 +212,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Ändert das Gewicht einer Messung in 0,1-kg-Schritten und speichert es in der Datenbank. */
+    /** Ändert das Gewicht einer Messung in 0,1-kg-Schritten und speichert es in Datenbank & Einstellungen. */
     fun stepMeasurementWeight(m: Measurement, deltaTenths: Int) {
         val next = stepWeightTenths(m.weightKg, deltaTenths, fallback = bpApp.userProfile.profile.value.weightKg)
         setMeasurementWeight(m, next)
@@ -222,8 +222,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val rounded = weightKg?.let(::roundWeightTenths)
             dao.update(m.copy(weightKg = rounded, updatedAt = System.currentTimeMillis()))
-            // Bei Änderung an der aktuellsten Messung auch das aktuelle Profilgewicht aktualisieren.
-            if (measurements.value.firstOrNull()?.id == m.id && rounded != null) {
+            if (rounded != null) {
                 bpApp.userProfile.setWeightKg(rounded)
             }
         }

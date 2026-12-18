@@ -400,7 +400,7 @@ fun MainScreen(vm: MainViewModel) {
                                 Text(assessment.targetSummary, style = MaterialTheme.typography.labelSmall)
                                 HorizontalDivider()
                                 WeightStepperRow(
-                                    weightKg = latest.weightKg,
+                                    weightKg = latest.weightKg ?: userProfile.weightKg,
                                     onDecrease = { vm.stepMeasurementWeight(latest, -1) },
                                     onIncrease = { vm.stepMeasurementWeight(latest, +1) },
                                 )
@@ -645,13 +645,19 @@ fun MainScreen(vm: MainViewModel) {
             title = { Text("${m.systolic}/${m.diastolic} mmHg") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Puls: " + (m.pulse?.let { "$it bpm" } ?: "–") +
+                            if (m.irregularPulse) " (unregelmäßig)" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
                     BpIndicatorBadge(assessment, fullLabel = true)
                     BpScaleBar(assessment.category)
                     Text(assessment.detail, style = MaterialTheme.typography.bodySmall)
                     Text(assessment.targetSummary, style = MaterialTheme.typography.labelSmall)
                     HorizontalDivider()
                     WeightStepperRow(
-                        weightKg = m.weightKg,
+                        weightKg = m.weightKg ?: userProfile.weightKg,
                         onDecrease = { vm.stepMeasurementWeight(m, -1) },
                         onIncrease = { vm.stepMeasurementWeight(m, +1) },
                     )
