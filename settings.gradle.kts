@@ -16,5 +16,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CorDiary"
+rootProject.name = "HerzChronik"
 include(":app")

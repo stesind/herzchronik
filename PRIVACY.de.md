@@ -1,4 +1,4 @@
-# Datenschutzerklärung – CorDiary
+# Datenschutzerklärung – HerzChronik
 
 [English](PRIVACY.md) | **Deutsch**
 
@@ -6,7 +6,7 @@ Stand: Dezember 2026
 
 ## 1. Überblick
 
-**CorDiary** ist eine datensparsame Open-Source-Android-App zur Erfassung und Auswertung von Blutdruckmessungen. Die App ist so konzipiert, dass **keinerlei personenbezogene Daten oder Gesundheitsdaten an den Entwickler oder externe Server übertragen werden**.
+**HerzChronik** ist eine datensparsame Open-Source-Android-App zur Erfassung und Auswertung von Blutdruckmessungen. Die App ist so konzipiert, dass **keinerlei personenbezogene Daten oder Gesundheitsdaten an den Entwickler oder externe Server übertragen werden**.
 
 - Kein Nutzerkonto und keine Registrierung
 - Keine Cloud-Server des Entwicklers
@@ -15,7 +15,7 @@ Stand: Dezember 2026
 
 ## 2. Lokal gespeicherte Daten
 
-Alle erfassten Werte und Einstellungen werden ausschließlich lokal auf Ihrem Android-Gerät gespeichert (in der lokalen SQLite/Room-Datenbank `cordiary.db` sowie in den Android `SharedPreferences`):
+Alle erfassten Werte und Einstellungen werden ausschließlich lokal auf Ihrem Android-Gerät gespeichert (in der lokalen SQLite/Room-Datenbank `herzchronik.db` sowie in den Android `SharedPreferences`):
 
 - **Messwerte**: systolischer/diastolischer Blutdruck, Puls, Hinweis auf unregelmäßigen Puls, Zeitstempel, optionales Gewicht, Medikation inkl. Einnahmestatus, optionale Notizen sowie Kennung des Messgeräts.
 - **Optionale persönliche Angaben**: Name, Geburtsdatum, Geschlecht, Standardgewicht und Medikation (ausschließlich lokal genutzt für die ESC/ESH-Einordnung und optionale PDF-Arztberichte).
@@ -31,15 +31,15 @@ Die Synchronisation mit **Android Health Connect** ist vollständig freiwillig u
   - `WRITE_BLOOD_PRESSURE` – schreibt systolische und diastolische Blutdruckwerte
   - `WRITE_HEART_RATE` – schreibt Pulswerte (Herzfrequenz)
   - `WRITE_WEIGHT` – schreibt Gewichtswerte
-- CorDiary schreibt ausschließlich die von Ihnen aktivierten Datentypen und liest **keine** Gesundheitsdaten anderer Apps aus Health Connect aus.
-- Nachträgliche Änderungen an Zeit oder Gewicht aktualisieren den jeweiligen Eintrag in Health Connect; das Löschen einer Messung in CorDiary entfernt den zugehörigen Eintrag auch aus Health Connect.
-- Sie können die Synchronisation jederzeit in CorDiary deaktivieren oder Berechtigungen in den Android-Einstellungen von Health Connect widerrufen.
+- HerzChronik schreibt ausschließlich die von Ihnen aktivierten Datentypen und liest **keine** Gesundheitsdaten anderer Apps aus Health Connect aus.
+- Nachträgliche Änderungen an Zeit oder Gewicht aktualisieren den jeweiligen Eintrag in Health Connect; das Löschen einer Messung in HerzChronik entfernt den zugehörigen Eintrag auch aus Health Connect.
+- Sie können die Synchronisation jederzeit in HerzChronik deaktivieren oder Berechtigungen in den Android-Einstellungen von Health Connect widerrufen.
 
 ## 4. Geräteberechtigungen
 
-CorDiary fordert nur Berechtigungen an, die unmittelbar für den Funktionsumfang benötigt werden:
+HerzChronik fordert nur Berechtigungen an, die unmittelbar für den Funktionsumfang benötigt werden:
 
-- **Bluetooth (`BLUETOOTH_SCAN` mit `neverForLocation`, `BLUETOOTH_CONNECT`)**: zum Suchen und Empfangen von Messwerten Ihres bestätigten Bluetooth-LE-Blutdruckmessgeräts. Auf Android 9–11 verlangt Android für Bluetooth-LE-Scans technisch die Berechtigung `ACCESS_FINE_LOCATION`; CorDiary erfasst, verarbeitet oder speichert **zu keinem Zeitpunkt** Ihren Standort.
+- **Bluetooth (`BLUETOOTH_SCAN` mit `neverForLocation`, `BLUETOOTH_CONNECT`)**: zum Suchen und Empfangen von Messwerten Ihres bestätigten Bluetooth-LE-Blutdruckmessgeräts. Auf Android 9–11 verlangt Android für Bluetooth-LE-Scans technisch die Berechtigung `ACCESS_FINE_LOCATION`; HerzChronik erfasst, verarbeitet oder speichert **zu keinem Zeitpunkt** Ihren Standort.
 - **Hintergrunddienst & Gerätestart (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`)**: nur aktiv, wenn Sie den automatischen Hintergrunddienst oder tägliche Mess-Erinnerungen einschalten.
 - **Benachrichtigungen (`POST_NOTIFICATIONS`)**: ausschließlich für den Status des Hintergrunddienstes, Rückfragen bei neuen Bluetooth-Geräten, Sync-Hinweise und Ihre eingestellten Mess-Erinnerungen.
 
@@ -49,8 +49,8 @@ PDF-Arztberichte und CSV-Dateien werden ausschließlich lokal auf dem Gerät erz
 
 ## 6. Löschen von Daten
 
-Einzelne Messungen können jederzeit direkt in der App gelöscht werden. Durch Löschen der App-Daten in den Android-Systemeinstellungen oder Deinstallieren von CorDiary werden sämtliche lokal gespeicherten Daten vollständig entfernt.
+Einzelne Messungen können jederzeit direkt in der App gelöscht werden. Durch Löschen der App-Daten in den Android-Systemeinstellungen oder Deinstallieren von HerzChronik werden sämtliche lokal gespeicherten Daten vollständig entfernt.
 
 ## 7. Kontakt
 
-CorDiary wird als Open-Source-Projekt von Steffen Sindzinski entwickelt. Bei Fragen zum Datenschutz oder zur App erreichen Sie den Entwickler per E-Mail unter **bpsync.app@gmail.com** oder über das Quellcode-Repository.
+HerzChronik wird als Open-Source-Projekt von Steffen Sindzinski entwickelt. Bei Fragen zum Datenschutz oder zur App erreichen Sie den Entwickler per E-Mail unter **herzchronik.app@gmail.com** oder über das Quellcode-Repository.
