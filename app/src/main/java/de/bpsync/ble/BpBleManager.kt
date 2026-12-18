@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 data class FoundDevice(val name: String?, val address: String, val bonded: Boolean = false)
@@ -36,7 +38,14 @@ data class BleUiState(
     val auto: Boolean = false,
     /** Treffer der Geräteliste (nur gefüllt, solange der Auswahldialog offen ist). */
     val found: List<FoundDevice> = emptyList(),
+    /** Dienste und Eigenschaften des Geräts bei der letzten Verbindung (zur Diagnose). */
+    val deviceInfo: String = "",
+    /** Ergebnis des letzten Versuchs, die Uhr des Geräts zu stellen. */
+    val clockStatus: String = "",
 )
+
+/** Zeit-Eigenschaft des Geräts, in die die Handyzeit geschrieben werden kann. */
+private class ClockTarget(val ch: BluetoothGattCharacteristic, val kind: Int)
 
 /**
  * BLE-Client für Blutdruckmessgeräte mit dem standardisierten Blood Pressure Service (0x1810).
@@ -60,6 +69,10 @@ class BpBleManager(private val context: Context) {
         val BP_MEASUREMENT: UUID = uuid16(0x2A35)
         val RACP: UUID = uuid16(0x2A52)
         val CCCD: UUID = uuid16(0x2902)
+        val CURRENT_TIME_SERVICE: UUID = uuid16(0x1805)
+        val CURRENT_TIME: UUID = uuid16(0x2A2B)
+        val DATE_TIME: UUID = uuid16(0x2A08)
+        private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val DATA_TIMEOUT_MS = 20_000L
@@ -93,8 +106,14 @@ class BpBleManager(private val context: Context) {
     private var target: FoundDevice? = null
     private var cooldownUntil = 0L
     private var sessionGotData = false
+    private var clockSync = false
 
     // ---------- Öffentliche Steuerung (immer vom Hauptthread) ----------
+
+    /** Wenn an, wird bei jeder Verbindung die Handyzeit in die Uhr des Geräts geschrieben (falls möglich). */
+    fun setClockSync(enabled: Boolean) {
+        clockSync = enabled
+    }
 
     /** Gerät, nach dem die automatische Suche sucht. Ohne Gerät: jedes Gerät mit Blutdruckdienst. */
     fun setTarget(address: String?, name: String?) {
@@ -338,15 +357,79 @@ class BpBleManager(private val context: Context) {
         }
 
     @Suppress("DEPRECATION")
-    private fun writeCharacteristic(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray): Boolean =
+    private fun writeCharacteristic(
+        g: BluetoothGatt,
+        ch: BluetoothGattCharacteristic,
+        value: ByteArray,
+        writeType: Int = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+    ): Boolean =
         if (Build.VERSION.SDK_INT >= 33) {
-            g.writeCharacteristic(ch, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
-                    BluetoothStatusCodes.SUCCESS
+            g.writeCharacteristic(ch, value, writeType) == BluetoothStatusCodes.SUCCESS
         } else {
-            ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            ch.writeType = writeType
             ch.value = value
             g.writeCharacteristic(ch)
         }
+
+    // ---------- Uhr des Geräts stellen ----------
+
+    /** Sucht eine beschreibbare Zeit-Eigenschaft: zuerst "Current Time" (0x2A2B), dann "Date Time" (0x2A08). */
+    private fun findClockTarget(g: BluetoothGatt): ClockTarget? {
+        fun writable(ch: BluetoothGattCharacteristic) =
+            (ch.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0
+
+        g.getService(CURRENT_TIME_SERVICE)?.getCharacteristic(CURRENT_TIME)
+            ?.takeIf { writable(it) }?.let { return ClockTarget(it, ClockEncoder.KIND_CURRENT_TIME) }
+        for (s in g.services) {
+            s.getCharacteristic(DATE_TIME)?.takeIf { writable(it) }
+                ?.let { return ClockTarget(it, ClockEncoder.KIND_DATE_TIME) }
+        }
+        return null
+    }
+
+    private fun writeClock(g: BluetoothGatt, target: ClockTarget): Boolean {
+        val noResponseOnly =
+            (target.ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE) == 0
+        val type = if (noResponseOnly) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        val ok = writeCharacteristic(g, target.ch, ClockEncoder.encode(target.kind, LocalDateTime.now()), type)
+        if (!ok) _state.update { it.copy(clockStatus = "Uhr stellen fehlgeschlagen: Schreiben nicht möglich") }
+        return ok
+    }
+
+    private fun shortUuid(u: UUID): String {
+        val s = u.toString()
+        return if (s.startsWith("0000") && s.endsWith("-0000-1000-8000-00805f9b34fb")) {
+            "0x" + s.substring(4, 8).uppercase()
+        } else {
+            s
+        }
+    }
+
+    private fun describeProps(p: Int): String {
+        val names = mutableListOf<String>()
+        if (p and BluetoothGattCharacteristic.PROPERTY_READ != 0) names += "lesen"
+        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) names += "schreiben"
+        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) names += "schreiben ohne Antwort"
+        if (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) names += "Benachrichtigung"
+        if (p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) names += "Indikation"
+        return names.joinToString(", ")
+    }
+
+    /** Textliste aller Dienste und Eigenschaften des Geräts, zur Diagnose in der App. */
+    private fun describeServices(g: BluetoothGatt, clock: ClockTarget?): String = buildString {
+        for (s in g.services) {
+            appendLine("Dienst ${shortUuid(s.uuid)}")
+            for (c in s.characteristics) {
+                appendLine("  ${shortUuid(c.uuid)}: ${describeProps(c.properties)}")
+            }
+        }
+        append(
+            if (clock != null) "Uhr stellen: möglich über ${shortUuid(clock.ch.uuid)}"
+            else "Uhr stellen: nicht möglich (keine beschreibbare Zeit-Eigenschaft)",
+        )
+    }
 
     // ---------- Callbacks ----------
 
@@ -379,6 +462,8 @@ class BpBleManager(private val context: Context) {
                 if (g !== gatt) return@post
                 val service = g.getService(BP_SERVICE)
                 val measurement = service?.getCharacteristic(BP_MEASUREMENT)
+                val clock = findClockTarget(g)
+                _state.update { it.copy(deviceInfo = describeServices(g, clock)) }
                 if (service == null || measurement == null) {
                     val list = g.services.joinToString(", ") { it.uuid.toString().substring(0, 8) }
                     endSession(
@@ -394,6 +479,16 @@ class BpBleManager(private val context: Context) {
                     enqueue(enableIndication(racp))
                     // Opcode 0x01 = "Report stored records", Operator 0x01 = "All records"
                     enqueue { gg -> writeCharacteristic(gg, racp, byteArrayOf(0x01, 0x01)) }
+                }
+                // Uhr zuletzt stellen, damit die Messwertübertragung Vorrang hat.
+                if (clockSync) {
+                    if (clock != null) {
+                        enqueue { gg -> writeClock(gg, clock) }
+                    } else {
+                        _state.update {
+                            it.copy(clockStatus = "Uhr stellen nicht möglich: Gerät hat keine beschreibbare Zeit-Eigenschaft")
+                        }
+                    }
                 }
             }
         }
@@ -412,7 +507,18 @@ class BpBleManager(private val context: Context) {
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
-            handler.post { if (g === gatt) opDone() }
+            handler.post {
+                if (g !== gatt) return@post
+                if (ch.uuid == CURRENT_TIME || ch.uuid == DATE_TIME) {
+                    val result = if (status == BluetoothGatt.GATT_SUCCESS) {
+                        "Uhr des Geräts auf ${LocalDateTime.now().format(clockFormat)} gestellt"
+                    } else {
+                        "Gerät lehnt das Stellen der Uhr ab (Code $status)"
+                    }
+                    _state.update { it.copy(clockStatus = result) }
+                }
+                opDone()
+            }
         }
 
         @Deprecated("Für API < 33")

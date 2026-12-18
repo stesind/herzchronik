@@ -106,6 +106,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        ble.setClockSync(prefs.getBoolean("clock_sync", false))
         refreshHc()
     }
 
@@ -136,6 +137,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("auto_scan", enabled).apply()
         _autoEnabled.value = enabled
+    }
+
+    // ---------- Uhr des Geräts stellen ----------
+
+    private val _clockSync = MutableStateFlow(prefs.getBoolean("clock_sync", false))
+    val clockSync = _clockSync.asStateFlow()
+
+    /** Schreibt bei jeder Verbindung die Handyzeit in die Uhr des Geräts (falls es das erlaubt). */
+    fun setClockSync(enabled: Boolean) {
+        prefs.edit().putBoolean("clock_sync", enabled).apply()
+        _clockSync.value = enabled
+        ble.setClockSync(enabled)
     }
 
     /** App kommt in den Vordergrund (oder Schalter wurde eingeschaltet): Dauersuche starten. */
@@ -193,7 +206,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val outcome = syncUnsynced()
         if (outcome !is SyncOutcome.Failed) {
             _message.value = "Aktuelle Messung ${latest.systolic}/${latest.diastolic} gespeichert" +
-                    if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
+                if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
         }
     }
 
@@ -261,7 +274,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val outcome = syncUnsynced()
             if (outcome !is SyncOutcome.Failed) {
                 _message.value = "$inserted Messung(en) importiert" +
-                        if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
+                    if (outcome is SyncOutcome.Synced) " und mit Health Connect synchronisiert" else ""
             }
         }
     }
