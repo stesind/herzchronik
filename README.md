@@ -1,53 +1,63 @@
-# BP Sync – Medisana-Blutdruck → Health Connect
+# BP Sync
 
-Android-App (Kotlin, Jetpack Compose), die Messungen eines Medisana-Blutdruckmessgeräts per Bluetooth LE
-einliest, in einer eigenen Datenbank (Room/SQLite) speichert, mit **Android Health Connect** synchronisiert
-und als **CSV** exportieren kann.
+Android-App (Kotlin, Jetpack Compose) zum automatischen Einlesen von Blutdruckmessungen per Bluetooth LE (z. B. Medisana / Transtek `1490BS`), zur lokalen Speicherung, Auswertung, Synchronisation mit **Android Health Connect** sowie zum Export als **PDF-Arztbericht** und **CSV**.
 
 ## Funktionen
 
-- **Aktuelle Messung**: Datum und Uhrzeit werden automatisch auf den Empfangszeitpunkt (Handyzeit) gesetzt,
-  gespeichert und sofort in Health Connect geschrieben.
-- **Historie**: Alle im Gerät gespeicherten Messungen werden eingelesen und zuerst in einer Vorschauliste
-  angezeigt. Dort lassen sich
-  - Datum/Uhrzeit pro Eintrag ändern (optional: Differenz auf alle anderen Einträge übertragen – ideal,
-    wenn die Uhr des Geräts falsch geht),
-  - alle Zeiten um ±1 Stunde / ±1 Tag verschieben oder auf „jetzt“ setzen,
-  - einzelne Einträge abwählen.
-  Erst „Importieren“ speichert und synchronisiert.
-- **Doppelimporte** werden verhindert (Gerätezeitstempel + Werte als Fingerprint).
-- **Nachträgliche Zeitänderung** gespeicherter Messungen aktualisiert auch den Eintrag in Health Connect
-  (stabile `clientRecordId`, kein Duplikat). Löschen entfernt den Eintrag ebenfalls aus Health Connect.
-- **Health Connect**: Blutdruck (`BloodPressureRecord`) und optional Puls (`HeartRateRecord`).
-- **CSV-Export** (Semikolon, UTF-8 mit BOM, für deutsches Excel/LibreOffice): Speicherort wählbar über den
-  Android-Dateidialog.
+- **Bluetooth LE & Hintergrunddienst**
+  - Unterstützt das standardisierte Bluetooth-Blutdruckprofil (Service `0x1810`, Characteristic `0x2A35`, optional RACP `0x2A52`) – ohne vorherige Bluetooth-Kopplung.
+  - Neue Blutdruckgeräte werden nie ungefragt verbunden: Die App fragt per Benachrichtigung oder Dialog, ob das Gerät hinzugefügt werden soll.
+  - Optionaler Vordergrund-/Hintergrunddienst (`SyncService`) zum automatischen Empfangen auch bei geschlossener App.
+  - Stellt auf Wunsch bei jeder Verbindung automatisch die Uhr des Messgeräts (`0x1805`/`0x2A2B` bzw. `0x2A08`) auf Handyzeit und liest den Akkustand (`0x180F`/`0x2A19`) aus.
+- **Aktuelle Messung, ältere Offline-Messungen & manuelle Eingabe**
+  - Die neueste Messung wird direkt mit aktuellem Zeitstempel gespeichert und synchronisiert.
+  - Überträgt das Gerät zusätzlich ältere (offline gespeicherte) Messungen, landen diese automatisch in einer Prüftabelle mit änderbarem Datum/Uhrzeit und Auswahl-Checkboxen.
+  - Über den **+**-Button lassen sich Messungen auch manuell eintragen; zu jeder Messung kann eine Notiz hinterlegt werden.
+  - Duplikatschutz über eindeutige Fingerprints.
+- **Persönliche Daten, Gewicht, Medikation & Blutdruck-Einordnung**
+  - In den Einstellungen können Name, Geburtsdatum, Geschlecht, Gewicht und Medikation gespeichert werden.
+  - Einordnung jeder Messung nach **ESC/ESH-Leitlinie** (7 Stufen von *Niedrig* über *Optimal* / *Normal* bis *Grad 3*) mit Farbskala und altersangepasstem Zielbereich.
+  - Das Gewicht aus den Einstellungen wird zu jeder Messung gespeichert, lässt sich in exakten **0,1-kg-Schritten** (`−0,1` / `+0,1`) anpassen und wird wieder in die Einstellungen übernommen.
+  - Die in den Einstellungen hinterlegte Medikation wird zu jeder Messung gespeichert; per Checkbox lässt sich pro Messung markieren, ob das Medikament eingenommen wurde.
+- **Diagramm & Statistiken**
+  - Interaktives Verlaufsdiagramm für Blutdruck (Systole/Diastole), Puls und Gewicht mit Zeitraumfilter (*7 / 30 / 90 Tage / Alle*), Richtlinien (120 / 140 / 90 mmHg) sowie **Morgen-/Abend- und 7-Tage-Durchschnitt**.
+- **Arztbericht (PDF) & CSV-Export/-Import**
+  - Druckfertiger **A4-Arztbericht (PDF)** mit Zeitraumauswahl, Patientendaten, Kennwerten, Vektor-Verlaufsdiagramm und mehrseitiger Messwert-Tabelle – zum Speichern oder direkten Teilen/Drucken.
+  - **CSV-Export** (Semikolon-getrennt, UTF-8 mit BOM für Excel/LibreOffice) und passender **CSV-Import** mit Duplikaterkennung.
+- **Android Health Connect**
+  - Einzeln schaltbare Synchronisation für **Blutdruck**, **Puls (Herzfrequenz)** und **Gewicht**; nachträgliche Zeit- und Gewichtsänderungen aktualisieren bestehende Einträge (stabile `clientRecordId`), Löschen entfernt sie auch aus Health Connect.
+- **Mess-Erinnerungen**
+  - Konfigurierbare tägliche Morgen- und Abend-Erinnerungen (inkl. Neuplanung nach Geräteneustart).
 
-## Bauen
+## Datenschutz
 
-1. Ordner in **Android Studio** (aktuelle Version) öffnen, Gradle-Sync abwarten.
-2. Auf ein echtes Android-Gerät (Android 9+) installieren – BLE geht nicht im Emulator.
-   Health Connect ist ab Android 14 Teil des Systems, davor aus dem Play Store zu installieren.
-3. Die Versionen in `build.gradle.kts` / `app/build.gradle.kts` ggf. auf die aktuellen Stände anheben.
+Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät gespeichert (`bpsync.db` in Room/SQLite und `SharedPreferences`) und nur auf Wunsch an **Android Health Connect** übertragen. Es gibt kein Nutzerkonto, keine Cloud und kein Tracking.
 
-## Benutzung
+## Projekt bauen & testen
 
-1. Messgerät ggf. zuerst in den Android-Bluetooth-Einstellungen koppeln (viele Geräte verlangen das).
-2. In der App „Gerät suchen“ → Gerät antippen. „Health Connect → Berechtigungen erteilen“.
-3. Modus wählen („Aktuelle Messung“ oder „Historie“), „Verbinden“ tippen, dann Messung durchführen bzw.
-   Bluetooth am Gerät aktivieren. Die App muss dabei im Vordergrund geöffnet sein.
+### Voraussetzungen
+- Android Studio (mit JDK 17–25)
+- Android-Gerät ab Android 9 (API 28) für Bluetooth LE (Health Connect ist ab Android 14 integriert, darunter über den Play Store verfügbar)
 
-## Wichtig: Kompatibilität
+### Gradle-Befehle
+```bash
+# Debug-APK bauen
+./gradlew :app:assembleDebug
 
-Die App nutzt das **standardisierte Bluetooth-Blutdruckprofil** (Service `0x1810`, Characteristic `0x2A35`,
-optional Record Access Control Point `0x2A52` für die Historie). Viele Medisana-Modelle (z. B. BU 575 connect)
-sprechen dieses Profil. Falls dein Modell ein **proprietäres Protokoll** nutzt, zeigt die App unter dem
-Gerätestatus die gefundenen Dienst-UUIDs an – mit diesen lässt sich `BpBleManager`/`BpParser` anpassen.
+# Unit-Tests ausführen
+./gradlew :app:testDebugUnitTest
+```
 
-## Bekannte Grenzen / nächste Schritte
+### Tech-Stack
+- Kotlin, Jetpack Compose (Material 3, Edge-to-Edge)
+- Room (SQLite) mit KSP
+- Android Health Connect SDK (`androidx.health.connect:connect-client`)
+- Gradle 9.9.4 / Android Gradle Plugin 9.5.3 (`minSdk 28`, `targetSdk 35`, `compileSdk 36`)
 
-- Kein Hintergrunddienst: Die Verbindung läuft nur, solange die App offen ist. Ein Foreground-Service wäre
-  der nächste Ausbau.
-- Der Code wurde ohne Android-SDK geschrieben und **nicht kompiliert oder auf einem Gerät getestet**.
-  Der Parser hat Unit-Tests (`app/src/test`), die beim ersten Lauf in Android Studio geprüft werden sollten.
-- Die Health-Connect-API (`Metadata.activelyRecorded`, Version 1.1.0) kann je nach Bibliotheksstand
-  leicht abweichen; Compilerfehler dort sind schnell anzupassen.
+## Hinweis
+
+Diese App dient der persönlichen Dokumentation und Übersicht. Die Blutdruck-Einordnung orientiert sich an der ESC/ESH-Leitlinie für Erwachsene und ersetzt keine ärztliche Beratung, Diagnose oder Behandlung.
+
+## Lizenz
+
+Dieses Projekt steht unter der **MIT-Lizenz** – Details siehe [LICENSE](LICENSE).
