@@ -23,6 +23,7 @@ import java.time.ZoneOffset
 sealed interface SyncOutcome {
     data class Synced(val count: Int) : SyncOutcome
     data object NothingToDo : SyncOutcome
+    data object Disabled : SyncOutcome
     data object NotReady : SyncOutcome
     data class Failed(val message: String) : SyncOutcome
 }
@@ -157,6 +158,8 @@ class SyncCoordinator(private val app: BpApp) {
         when (val outcome = syncUnsynced()) {
             is SyncOutcome.Synced ->
                 report("Messung $label gespeichert und mit Health Connect synchronisiert.$olderSuffix")
+            is SyncOutcome.Disabled ->
+                report("Messung $label gespeichert.$olderSuffix")
             is SyncOutcome.Failed ->
                 report("Messung $label gespeichert. ${outcome.message}$olderSuffix")
             else ->
@@ -255,17 +258,22 @@ class SyncCoordinator(private val app: BpApp) {
         }
     }
 
-    private suspend fun hcReady(): Boolean =
+    private suspend fun hcReady(requiredPermissions: Set<String>): Boolean =
         app.hc.sdkStatus() == HealthConnectClient.SDK_AVAILABLE &&
-            runCatching { app.hc.hasPermissions() }.getOrDefault(false)
+            runCatching { app.hc.hasPermissions(requiredPermissions) }.getOrDefault(false)
 
     /** Schreibt alle noch nicht synchronisierten Messungen nach Health Connect. */
     suspend fun syncUnsynced(): SyncOutcome = mutex.withLock {
-        if (!hcReady()) return@withLock SyncOutcome.NotReady
+        val writeBp = prefs.getBoolean("write_bp", true)
+        val writePulse = prefs.getBoolean("write_pulse", true)
+        val writeWeight = prefs.getBoolean("write_weight", false)
+        val required = app.hc.permissionsFor(writeBp, writePulse, writeWeight)
+        if (required.isEmpty()) return@withLock SyncOutcome.Disabled
+        if (!hcReady(required)) return@withLock SyncOutcome.NotReady
         val items = dao.getUnsynced()
         if (items.isEmpty()) return@withLock SyncOutcome.NothingToDo
         try {
-            app.hc.write(items, app.ble.lastDeviceName, prefs.getBoolean("write_pulse", true))
+            app.hc.write(items, app.ble.lastDeviceName, writeBp, writePulse, writeWeight)
             dao.markSynced(items.map { it.id })
             SyncOutcome.Synced(items.size)
         } catch (e: Exception) {
