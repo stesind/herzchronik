@@ -87,6 +87,10 @@
     <string name="main_fab_add_manual">Add manual measurement</string>
 
     <!-- Dialogs -->
+    <string name="dialog_disclaimer_title">Medical Disclaimer</string>
+    <string name="dialog_disclaimer_body">This app is intended solely for personal record-keeping and an overview of your blood pressure readings. It does not constitute medical advice, diagnosis, or treatment of any kind.\n\nThe classifications shown follow general guidelines (ESC/ESH) for adults. If you have any questions, uncertainties, symptoms, or suspect a medical condition, please always consult a doctor.</string>
+    <string name="dialog_disclaimer_dont_show">Do not show again</string>
+    <string name="dialog_disclaimer_confirm">Understood</string>
     <string name="dialog_new_device_title">New blood pressure monitor found</string>
     <string name="dialog_new_device_body">%1$s (%2$s)\n\nAdd as a known device? Syncing starts only after confirmation.</string>
     <string name="dialog_scan_running">Scanning…</string>

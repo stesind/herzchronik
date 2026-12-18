@@ -87,6 +87,10 @@
     <string name="main_fab_add_manual">Messung manuell hinzufügen</string>
 
     <!-- Dialogs -->
+    <string name="dialog_disclaimer_title">Medizinischer Hinweis</string>
+    <string name="dialog_disclaimer_body">Diese App dient ausschließlich der persönlichen Dokumentation und Übersicht Ihrer Blutdruckwerte und stellt keinerlei medizinische Beratung, Diagnose oder Behandlung dar.\n\nDie angezeigten Einordnungen orientieren sich an allgemeinen Leitlinien (ESC/ESH) für Erwachsene. Bitte konsultieren Sie bei Fragen, Unklarheiten, Symptomen oder dem Verdacht auf eine Erkrankung stets eine Ärztin oder einen Arzt.</string>
+    <string name="dialog_disclaimer_dont_show">Nicht noch einmal anzeigen</string>
+    <string name="dialog_disclaimer_confirm">Verstanden</string>
     <string name="dialog_new_device_title">Neues Blutdruckgerät gefunden</string>
     <string name="dialog_new_device_body">%1$s (%2$s)\n\nAls bekanntes Gerät hinzufügen? Erst danach wird synchronisiert.</string>
     <string name="dialog_scan_running">Suche läuft …</string>

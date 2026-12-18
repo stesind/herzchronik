@@ -57,9 +57,9 @@ Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät ges
 - Android Health Connect SDK (`androidx.health.connect:connect-client`)
 - Gradle 9.9.4 / Android Gradle Plugin 9.5.3 (`minSdk 28`, `targetSdk 35`, `compileSdk 36`)
 
-## Hinweis
+## Medizinischer Hinweis
 
-Diese App dient der persönlichen Dokumentation und Übersicht. Die Blutdruck-Einordnung orientiert sich an der ESC/ESH-Leitlinie für Erwachsene und ersetzt keine ärztliche Beratung, Diagnose oder Behandlung.
+Dieses Programm dient ausschließlich der persönlichen Dokumentation und Übersicht der eigenen Blutdruckwerte und stellt **keinerlei medizinische Beratung, Diagnose oder Behandlung** dar. Die Blutdruck-Einordnung orientiert sich an allgemeinen ESC/ESH-Leitlinien für Erwachsene. Bitte konsultieren Sie bei Fragen, Unklarheiten, Symptomen oder dem Verdacht auf eine Erkrankung stets eine Ärztin oder einen Arzt.
 
 ## Lizenz
 

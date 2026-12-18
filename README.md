@@ -57,9 +57,9 @@ All measurements and settings are stored strictly locally on the device (`bpsync
 - Android Health Connect SDK (`androidx.health.connect:connect-client`)
 - Gradle 9.9.4 / Android Gradle Plugin 9.5.3 (`minSdk 28`, `targetSdk 35`, `compileSdk 36`)
 
-## Disclaimer
+## Medical Disclaimer
 
-This app is intended for personal record-keeping and overview only. Blood pressure classifications follow ESC/ESH guidelines for adults and do not replace professional medical advice, diagnosis, or treatment.
+This program is intended solely for personal record-keeping and an overview of your blood pressure readings. It does **not** constitute medical advice, diagnosis, or treatment of any kind. Blood pressure classifications follow general ESC/ESH guidelines for adults. If you have any questions, uncertainties, symptoms, or suspect a medical condition, please always consult a doctor.
 
 ## License
 
