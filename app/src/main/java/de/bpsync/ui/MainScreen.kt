@@ -73,6 +73,8 @@ fun MainScreen(vm: MainViewModel) {
     val message by vm.message.collectAsStateWithLifecycle()
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
+    val clockSync by vm.clockSync.collectAsStateWithLifecycle()
+    var showInfo by remember { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -184,13 +186,35 @@ fun MainScreen(vm: MainViewModel) {
                         }
                         Text(
                             "Das Gerät muss nicht gekoppelt werden. Starte die Messung; sobald sie beendet ist, " +
-                                    "verbindet sich die App automatisch und holt die Daten ab. Beim ersten Mal wird das " +
-                                    "Gerät automatisch erkannt und gespeichert.",
+                                "verbindet sich die App automatisch und holt die Daten ab. Beim ersten Mal wird das " +
+                                "Gerät automatisch erkannt und gespeichert.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        OutlinedButton(onClick = {
-                            withBle { vm.startScan(); showScan = true }
-                        }) { Text("Gerät manuell auswählen") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = clockSync, onCheckedChange = { vm.setClockSync(it) })
+                            Spacer(Modifier.width(8.dp))
+                            Text("Uhr des Geräts bei jeder Verbindung auf Handyzeit stellen")
+                        }
+                        if (ble.clockStatus.isNotEmpty()) {
+                            Text(ble.clockStatus, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                withBle { vm.startScan(); showScan = true }
+                            }) { Text("Gerät manuell auswählen") }
+                            if (ble.deviceInfo.isNotEmpty()) {
+                                TextButton(onClick = { showInfo = !showInfo }) {
+                                    Text(if (showInfo) "Geräteinfo verbergen" else "Geräteinfo anzeigen")
+                                }
+                            }
+                        }
+                        if (showInfo && ble.deviceInfo.isNotEmpty()) {
+                            Text(
+                                ble.deviceInfo,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            )
+                        }
                     }
                 }
             }
@@ -274,7 +298,7 @@ fun MainScreen(vm: MainViewModel) {
                         ) {
                             Text(
                                 "${item.raw.systolic}/${item.raw.diastolic} mmHg" +
-                                        (item.raw.pulse?.let { " · Puls $it" } ?: ""),
+                                    (item.raw.pulse?.let { " · Puls $it" } ?: ""),
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Text(formatMillis(item.measuredAt), style = MaterialTheme.typography.bodyMedium)
@@ -332,7 +356,7 @@ fun MainScreen(vm: MainViewModel) {
                     if (ble.found.isEmpty()) {
                         Text(
                             "Noch nichts gefunden. Das Gerät sendet erst nach einer abgeschlossenen Messung: " +
-                                    "lass dieses Fenster offen und führe eine Messung durch.",
+                                "lass dieses Fenster offen und führe eine Messung durch.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
