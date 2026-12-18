@@ -78,6 +78,7 @@ fun SettingsScreen(
     reminders: ReminderSettings,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
+    onNameChange: (String) -> Unit,
     onBirthDateChange: (LocalDate?) -> Unit,
     onGenderChange: (Gender) -> Unit,
     onWeightChange: (Float?) -> Unit,
@@ -141,6 +142,13 @@ fun SettingsScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Persönliche Daten", style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(
+                            value = userProfile.name,
+                            onValueChange = onNameChange,
+                            label = { Text("Name (optional, für Arztbericht)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         Text(
                             "Geburtsdatum: " + (userProfile.birthDate?.let { d ->
                                 val formatted = d.format(birthDateFormat)

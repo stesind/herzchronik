@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 
 enum class HcState { CHECKING, UNAVAILABLE, UPDATE_REQUIRED, NEEDS_PERMISSION, READY }
@@ -87,6 +89,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshHc()
     }
 
+    fun setName(name: String) = bpApp.userProfile.setName(name)
     fun setBirthDate(date: LocalDate?) = bpApp.userProfile.setBirthDate(date)
     fun setGender(gender: Gender) = bpApp.userProfile.setGender(gender)
     fun setWeightKg(weightKg: Float?) = bpApp.userProfile.setWeightKg(weightKg)
@@ -412,12 +415,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Arztbericht (PDF) ----------
 
-    fun exportPdfReport(uri: Uri) {
+    private suspend fun reportItems(days: Long?): List<Measurement> {
+        val all = dao.getAll()
+        if (days == null) return all
+        val cutoff = System.currentTimeMillis() - days * 86_400_000L
+        return all.filter { it.measuredAt >= cutoff }
+    }
+
+    fun exportPdfReport(uri: Uri, days: Long?) {
         viewModelScope.launch {
             try {
-                val items = dao.getAll()
+                val items = reportItems(days)
                 if (items.isEmpty()) {
-                    _message.value = "Keine Messungen für den Arztbericht vorhanden"
+                    _message.value = "Keine Messungen im gewählten Zeitraum vorhanden"
                     return@launch
                 }
                 val profile = bpApp.userProfile.profile.value
@@ -429,6 +439,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _message.value = "Arztbericht (PDF) gespeichert"
             } catch (e: Exception) {
                 _message.value = "PDF-Export fehlgeschlagen: ${e.message}"
+            }
+        }
+    }
+
+    fun sharePdfReport(days: Long?, onReady: (Uri) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val items = reportItems(days)
+                if (items.isEmpty()) {
+                    _message.value = "Keine Messungen im gewählten Zeitraum vorhanden"
+                    return@launch
+                }
+                val profile = bpApp.userProfile.profile.value
+                val ctx = getApplication<Application>()
+                val uri = withContext(Dispatchers.IO) {
+                    val dir = File(ctx.cacheDir, "reports").apply { mkdirs() }
+                    val file = File(dir, "blutdruck_arztbericht_${LocalDate.now()}.pdf")
+                    file.outputStream().use { out -> PdfReportExporter.write(items, profile, out) }
+                    FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+                }
+                onReady(uri)
+            } catch (e: Exception) {
+                _message.value = "PDF-Erstellung fehlgeschlagen: ${e.message}"
             }
         }
     }

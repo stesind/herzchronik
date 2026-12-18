@@ -127,6 +127,8 @@ fun MainScreen(vm: MainViewModel) {
 
     var showScan by remember { mutableStateOf(false) }
     var showManualDialog by remember { mutableStateOf(false) }
+    var showPdfDialog by remember { mutableStateOf(false) }
+    var pendingPdfDays by remember { mutableStateOf<Long?>(null) }
     var editPending by remember { mutableStateOf<PendingItem?>(null) }
     var editMeasurementId by remember { mutableStateOf<Long?>(null) }
     var deleteMeasurement by remember { mutableStateOf<Measurement?>(null) }
@@ -207,7 +209,7 @@ fun MainScreen(vm: MainViewModel) {
 
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
-    ) { uri -> uri?.let { vm.exportPdfReport(it) } }
+    ) { uri -> uri?.let { vm.exportPdfReport(it, pendingPdfDays) } }
 
     fun requestNotificationsFromButton() {
         val needsRuntimeGrant = Build.VERSION.SDK_INT >= 33 &&
@@ -260,6 +262,7 @@ fun MainScreen(vm: MainViewModel) {
                 reminders = reminders,
                 snackbar = snackbar,
                 onBack = { screen = AppScreen.MAIN },
+                onNameChange = { vm.setName(it) },
                 onBirthDateChange = { vm.setBirthDate(it) },
                 onGenderChange = { vm.setGender(it) },
                 onWeightChange = { vm.setWeightKg(it) },
@@ -319,7 +322,7 @@ fun MainScreen(vm: MainViewModel) {
                                             if (measurements.isEmpty()) {
                                                 vm.showMessage("Keine Messungen für den Arztbericht vorhanden")
                                             } else {
-                                                pdfLauncher.launch("blutdruck_arztbericht_${LocalDate.now()}.pdf")
+                                                showPdfDialog = true
                                             }
                                         },
                                     )
@@ -708,6 +711,32 @@ fun MainScreen(vm: MainViewModel) {
                 editPending = null
             },
             onDismiss = { editPending = null },
+        )
+    }
+
+    if (showPdfDialog) {
+        PdfReportDialog(
+            initialName = userProfile.name,
+            onSave = { days, name ->
+                if (name != userProfile.name) vm.setName(name)
+                pendingPdfDays = days
+                showPdfDialog = false
+                pdfLauncher.launch("blutdruck_arztbericht_${LocalDate.now()}.pdf")
+            },
+            onShare = { days, name ->
+                if (name != userProfile.name) vm.setName(name)
+                showPdfDialog = false
+                vm.sharePdfReport(days) { uri ->
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "Blutdruck-Arztbericht")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(share, "Arztbericht teilen"))
+                }
+            },
+            onDismiss = { showPdfDialog = false },
         )
     }
 

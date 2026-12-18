@@ -3,6 +3,8 @@ package de.bpsync.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +17,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -283,4 +286,55 @@ fun ManualMeasurementDialog(
             onDismiss = { showTimeDialog = false },
         )
     }
+}
+
+/** Optionen-Dialog für den PDF-Arztbericht: Zeitraum, Patientenname sowie Speichern oder Teilen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PdfReportDialog(
+    initialName: String,
+    onSave: (days: Long?, patientName: String) -> Unit,
+    onShare: (days: Long?, patientName: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedDays by remember { mutableStateOf<Long?>(null) }
+    var name by remember { mutableStateOf(initialName) }
+    val options = listOf(30L to "30 Tage", 90L to "90 Tage", null to "Alle")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Arztbericht (PDF)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Zeitraum", style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    options.forEach { (days, label) ->
+                        FilterChip(
+                            selected = selectedDays == days,
+                            onClick = { selectedDays = days },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name (optional)") },
+                    placeholder = { Text("Für die Kopfzeile im Bericht") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onSave(selectedDays, name) }) { Text("Speichern") }
+                TextButton(onClick = { onShare(selectedDays, name) }) { Text("Teilen") }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }
