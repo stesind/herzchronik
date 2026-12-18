@@ -42,8 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -106,7 +105,7 @@ private const val DAY = 24 * HOUR
 private val dayHeaderFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val timeOnlyFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-private enum class AppScreen { MAIN, CHART, SETTINGS }
+private enum class AppScreen { MAIN, CHART, SETTINGS, README, LICENSE }
 
 private val blePermissions: Array<String> =
     if (Build.VERSION.SDK_INT >= 31) {
@@ -276,6 +275,18 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                 onBack = { screen = AppScreen.MAIN },
             )
         }
+        AppScreen.README -> {
+            DocViewerScreen(
+                docType = DocType.README,
+                onBack = { screen = AppScreen.MAIN },
+            )
+        }
+        AppScreen.LICENSE -> {
+            DocViewerScreen(
+                docType = DocType.LICENSE,
+                onBack = { screen = AppScreen.MAIN },
+            )
+        }
         AppScreen.SETTINGS -> {
             SettingsScreen(
                 currentLanguage = currentLanguage,
@@ -356,16 +367,10 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                                     contentDescription = stringResource(R.string.menu_chart),
                                 )
                             }
-                            IconButton(onClick = { screen = AppScreen.SETTINGS }) {
-                                Icon(
-                                    imageVector = Icons.Default.Settings,
-                                    contentDescription = stringResource(R.string.menu_settings),
-                                )
-                            }
                             Box {
                                 IconButton(onClick = { showMenu = true }) {
                                     Icon(
-                                        imageVector = Icons.Default.MoreVert,
+                                        imageVector = Icons.Default.Menu,
                                         contentDescription = stringResource(R.string.common_menu),
                                     )
                                 }
@@ -373,6 +378,14 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
                                 ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_settings)) },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.SETTINGS
+                                        },
+                                    )
+                                    HorizontalDivider()
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.menu_pdf_report)) },
                                         onClick = {
@@ -396,6 +409,21 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                                         onClick = {
                                             showMenu = false
                                             importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                                        },
+                                    )
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_readme)) },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.README
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_license)) },
+                                        onClick = {
+                                            showMenu = false
+                                            screen = AppScreen.LICENSE
                                         },
                                     )
                                 }
