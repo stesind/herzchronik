@@ -1,6 +1,7 @@
 package de.bpsync.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,18 +22,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -94,6 +98,7 @@ fun ChartScreen(
     onBack: () -> Unit,
 ) {
     val locale = AppLocale.activeLocale(LocalContext.current)
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var showPulse by remember { mutableStateOf(true) }
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -115,9 +120,11 @@ fun ChartScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.chart_title)) },
+                title = { Text(stringResource(R.string.chart_title), fontWeight = FontWeight.SemiBold) },
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -158,17 +165,34 @@ fun ChartScreen(
 
             if (filtered.isEmpty()) {
                 item {
-                    Card(Modifier.fillMaxWidth()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.chart_empty_title), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.chart_empty_body), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                stringResource(R.string.chart_empty_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                stringResource(R.string.chart_empty_body),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
             } else {
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -177,6 +201,7 @@ fun ChartScreen(
                                     stringResource(R.string.chart_bp_title),
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 FilterChip(
                                     selected = showPulse,
@@ -203,54 +228,88 @@ fun ChartScreen(
 
                             selected?.let { m ->
                                 val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
-                                HorizontalDivider()
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        "${formatMillis(m.measuredAt)} · ${stringResource(assessment.category.labelRes)}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = Color(assessment.category.colorHex),
-                                    )
-                                    Text(
-                                        "${m.systolic}/${m.diastolic} mmHg" +
-                                            (m.pulse?.let { stringResource(R.string.main_pulse_bpm_inline, it) } ?: "") +
-                                            (m.weightKg?.let { " · ${String.format(locale, "%.1f kg", it)}" } ?: "") +
-                                            if (m.medicationTaken) stringResource(R.string.main_med_taken_short) else "",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                    )
+                                val catColor = Color(assessment.category.colorHex)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = catColor.copy(alpha = 0.10f),
+                                ) {
+                                    Column(
+                                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                formatMillis(m.measuredAt),
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                stringResource(assessment.category.labelRes),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = catColor,
+                                            )
+                                        }
+                                        Text(
+                                            "${m.systolic}/${m.diastolic} mmHg" +
+                                                (m.pulse?.let { stringResource(R.string.main_pulse_bpm_inline, it) } ?: "") +
+                                                (m.weightKg?.let { " · ${String.format(locale, "%.1f kg", it)}" } ?: "") +
+                                                if (m.medicationTaken) stringResource(R.string.main_med_taken_short) else "",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                 }
                             }
 
-                            HorizontalDivider()
                             val stats = remember(filtered, userProfile) {
                                 ReportStats.compute(filtered, userProfile)
                             }
                             if (stats != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    StatBlock(stringResource(R.string.chart_stat_count), "${stats.count}")
-                                    StatBlock(stringResource(R.string.chart_stat_avg_bp), "${stats.avgSys}/${stats.avgDia}")
-                                    StatBlock(stringResource(R.string.chart_stat_minmax_sys), "${stats.minSys} / ${stats.maxSys}")
-                                    stats.avgPulse?.let { StatBlock(stringResource(R.string.chart_stat_avg_pulse), "$it") }
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_avg_bp),
+                                        value = "${stats.avgSys}/${stats.avgDia}",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_minmax_sys),
+                                        value = "${stats.minSys}/${stats.maxSys}",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatTile(
+                                        label = if (stats.avgPulse != null) stringResource(R.string.chart_stat_avg_pulse)
+                                        else stringResource(R.string.chart_stat_count),
+                                        value = stats.avgPulse?.toString() ?: "${stats.count}",
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
-                                HorizontalDivider()
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    StatBlock(
-                                        stringResource(R.string.chart_stat_avg_morning),
-                                        stats.morning?.let { "${it.avgSys}/${it.avgDia} (${it.count}×)" } ?: "–",
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_avg_morning),
+                                        value = stats.morning?.let { "${it.avgSys}/${it.avgDia}" } ?: "–",
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    StatBlock(
-                                        stringResource(R.string.chart_stat_avg_evening),
-                                        stats.evening?.let { "${it.avgSys}/${it.avgDia} (${it.count}×)" } ?: "–",
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_avg_evening),
+                                        value = stats.evening?.let { "${it.avgSys}/${it.avgDia}" } ?: "–",
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    StatBlock(
-                                        stringResource(R.string.chart_stat_avg_7d),
-                                        stats.last7Days?.let { "${it.avgSys}/${it.avgDia}" } ?: "–",
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_avg_7d),
+                                        value = stats.last7Days?.let { "${it.avgSys}/${it.avgDia}" } ?: "–",
+                                        modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
@@ -260,25 +319,45 @@ fun ChartScreen(
 
                 if (withWeight.isNotEmpty()) {
                     item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(stringResource(R.string.chart_weight_title), style = MaterialTheme.typography.titleMedium)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    stringResource(R.string.chart_weight_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
                                 WeightLineChart(
                                     items = withWeight,
                                     locale = locale,
                                     selectedId = selected?.id,
                                     onSelect = { selectedId = it.id },
                                 )
-                                HorizontalDivider()
                                 val weights = withWeight.mapNotNull { it.weightKg }
                                 val avgW = weights.average()
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    StatBlock(stringResource(R.string.chart_stat_avg_weight), String.format(locale, "%.1f kg", avgW))
-                                    StatBlock(stringResource(R.string.chart_stat_min), String.format(locale, "%.1f kg", weights.min()))
-                                    StatBlock(stringResource(R.string.chart_stat_max), String.format(locale, "%.1f kg", weights.max()))
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_avg_weight),
+                                        value = String.format(locale, "%.1f kg", avgW),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_min),
+                                        value = String.format(locale, "%.1f kg", weights.min()),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatTile(
+                                        label = stringResource(R.string.chart_stat_max),
+                                        value = String.format(locale, "%.1f kg", weights.max()),
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
                             }
                         }
@@ -304,10 +383,24 @@ private fun LegendItem(color: Color, label: String) {
 }
 
 @Composable
-private fun StatBlock(label: String, value: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall)
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 
@@ -322,7 +415,7 @@ private fun BpLineChart(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
     val selectionLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     val zone = ZoneId.systemDefault()
 
@@ -363,6 +456,7 @@ private fun BpLineChart(
         val bottomPad = 24.dp.toPx()
         val plotW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
         val plotH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+        val plotBottom = topPad + plotH
 
         fun yFor(v: Float): Float = topPad + plotH * (1f - (v - minVal) / span)
 
@@ -401,33 +495,43 @@ private fun BpLineChart(
             drawLine(
                 color = selectionLineColor,
                 start = Offset(sx, topPad),
-                end = Offset(sx, topPad + plotH),
+                end = Offset(sx, plotBottom),
                 strokeWidth = 1.5.dp.toPx(),
             )
         }
 
-        fun drawSeries(values: List<Int?>, color: Color, dashed: Boolean = false) {
+        fun drawSeries(values: List<Int?>, color: Color, dashed: Boolean = false, fillArea: Boolean = false) {
             val path = Path()
-            var started = false
             val pts = mutableListOf<Pair<Int, Offset>>()
             values.forEachIndexed { idx, v ->
                 if (v != null) {
                     val pt = Offset(xForIndex(idx, items.size, leftPad, plotW), yFor(v.toFloat()))
                     pts += idx to pt
-                    if (!started) {
-                        path.moveTo(pt.x, pt.y)
-                        started = true
-                    } else {
-                        path.lineTo(pt.x, pt.y)
-                    }
+                    if (pts.size == 1) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
                 }
+            }
+            if (fillArea && pts.size >= 2) {
+                val area = Path().apply {
+                    addPath(path)
+                    lineTo(pts.last().second.x, plotBottom)
+                    lineTo(pts.first().second.x, plotBottom)
+                    close()
+                }
+                drawPath(
+                    path = area,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(color.copy(alpha = 0.16f), Color.Transparent),
+                        startY = topPad,
+                        endY = plotBottom,
+                    ),
+                )
             }
             if (pts.size >= 2) {
                 drawPath(
                     path = path,
                     color = color,
                     style = Stroke(
-                        width = if (dashed) 2.dp.toPx() else 2.5.dp.toPx(),
+                        width = if (dashed) 2.dp.toPx() else 2.6.dp.toPx(),
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round,
                         pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) else null,
@@ -436,16 +540,19 @@ private fun BpLineChart(
             }
             pts.forEach { (idx, pt) ->
                 val isSelected = items[idx].id == selectedId
+                if (isSelected) {
+                    drawCircle(color = color.copy(alpha = 0.25f), radius = 9.dp.toPx(), center = pt)
+                }
                 drawCircle(
                     color = color,
-                    radius = if (isSelected) 5.5.dp.toPx() else 3.5.dp.toPx(),
+                    radius = if (isSelected) 5.dp.toPx() else 3.5.dp.toPx(),
                     center = pt,
                 )
             }
         }
 
-        drawSeries(items.map { it.systolic }, ColorSystolic)
-        drawSeries(items.map { it.diastolic }, ColorDiastolic)
+        drawSeries(items.map { it.systolic }, ColorSystolic, fillArea = true)
+        drawSeries(items.map { it.diastolic }, ColorDiastolic, fillArea = true)
         if (showPulse) drawSeries(items.map { it.pulse }, ColorPulse, dashed = true)
 
         val labelIndices = when {
@@ -459,7 +566,7 @@ private fun BpLineChart(
             val x = xForIndex(idx, items.size, leftPad, plotW)
             val drawX = (x - measured.size.width / 2f)
                 .coerceIn(leftPad, (size.width - measured.size.width).coerceAtLeast(leftPad))
-            drawText(measured, topLeft = Offset(drawX, topPad + plotH + 6.dp.toPx()))
+            drawText(measured, topLeft = Offset(drawX, plotBottom + 6.dp.toPx()))
         }
     }
 }
@@ -475,7 +582,7 @@ private fun WeightLineChart(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
     val selectionLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     val zone = ZoneId.systemDefault()
 
@@ -508,6 +615,7 @@ private fun WeightLineChart(
         val bottomPad = 24.dp.toPx()
         val plotW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
         val plotH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+        val plotBottom = topPad + plotH
 
         fun yFor(v: Float): Float = topPad + plotH * (1f - (v - minW) / span)
 
@@ -533,7 +641,7 @@ private fun WeightLineChart(
             drawLine(
                 color = selectionLineColor,
                 start = Offset(sx, topPad),
-                end = Offset(sx, topPad + plotH),
+                end = Offset(sx, plotBottom),
                 strokeWidth = 1.5.dp.toPx(),
             )
         }
@@ -547,17 +655,34 @@ private fun WeightLineChart(
             if (pts.size == 1) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
         }
         if (pts.size >= 2) {
+            val area = Path().apply {
+                addPath(path)
+                lineTo(pts.last().second.x, plotBottom)
+                lineTo(pts.first().second.x, plotBottom)
+                close()
+            }
+            drawPath(
+                path = area,
+                brush = Brush.verticalGradient(
+                    colors = listOf(ColorWeight.copy(alpha = 0.22f), Color.Transparent),
+                    startY = topPad,
+                    endY = plotBottom,
+                ),
+            )
             drawPath(
                 path = path,
                 color = ColorWeight,
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
         pts.forEach { (idx, pt) ->
             val isSelected = items[idx].id == selectedId
+            if (isSelected) {
+                drawCircle(color = ColorWeight.copy(alpha = 0.25f), radius = 9.dp.toPx(), center = pt)
+            }
             drawCircle(
                 color = ColorWeight,
-                radius = if (isSelected) 5.5.dp.toPx() else 3.5.dp.toPx(),
+                radius = if (isSelected) 5.dp.toPx() else 3.5.dp.toPx(),
                 center = pt,
             )
         }
@@ -573,7 +698,7 @@ private fun WeightLineChart(
             val x = xForIndex(idx, items.size, leftPad, plotW)
             val drawX = (x - measured.size.width / 2f)
                 .coerceIn(leftPad, (size.width - measured.size.width).coerceAtLeast(leftPad))
-            drawText(measured, topLeft = Offset(drawX, topPad + plotH + 6.dp.toPx()))
+            drawText(measured, topLeft = Offset(drawX, plotBottom + 6.dp.toPx()))
         }
     }
 }
