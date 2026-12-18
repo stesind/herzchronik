@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +21,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -52,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,10 +69,14 @@ import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.bpsync.data.BloodPressureClassifier
+import de.bpsync.data.BpAssessment
+import de.bpsync.data.BpCategory
 import de.bpsync.data.Measurement
 import de.bpsync.sync.Notifications
 import de.bpsync.sync.PendingItem
 import java.time.LocalDate
+import java.util.Locale
 
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
@@ -90,6 +103,7 @@ fun MainScreen(vm: MainViewModel) {
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
+    val userProfile by vm.userProfile.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
 
@@ -103,7 +117,7 @@ fun MainScreen(vm: MainViewModel) {
 
     var showScan by remember { mutableStateOf(false) }
     var editPending by remember { mutableStateOf<PendingItem?>(null) }
-    var editMeasurement by remember { mutableStateOf<Measurement?>(null) }
+    var editMeasurementId by remember { mutableStateOf<Long?>(null) }
     var deleteMeasurement by remember { mutableStateOf<Measurement?>(null) }
     var timeEditTarget by remember { mutableStateOf<Measurement?>(null) }
 
@@ -209,6 +223,7 @@ fun MainScreen(vm: MainViewModel) {
 
     if (showSettings) {
         SettingsScreen(
+            userProfile = userProfile,
             known = known,
             ble = ble,
             autoEnabled = autoEnabled,
@@ -219,6 +234,9 @@ fun MainScreen(vm: MainViewModel) {
             writePulse = writePulse,
             snackbar = snackbar,
             onBack = { showSettings = false },
+            onBirthDateChange = { vm.setBirthDate(it) },
+            onGenderChange = { vm.setGender(it) },
+            onWeightChange = { vm.setWeightKg(it) },
             onAutoEnabledChange = { vm.setAutoEnabled(it) },
             onServiceEnabledChange = { on ->
                 if (on) withNotifications { withBle { vm.setServiceEnabled(true) } }
@@ -350,6 +368,47 @@ fun MainScreen(vm: MainViewModel) {
                     }
                 }
 
+                // ---------- Aktuelle Einordnung (letzte Messung) ----------
+                measurements.firstOrNull()?.let { latest ->
+                    val assessment = BloodPressureClassifier.assess(
+                        latest.systolic,
+                        latest.diastolic,
+                        userProfile,
+                    )
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Aktuelle Einordnung",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    BpIndicatorBadge(assessment, fullLabel = true)
+                                }
+                                Text(
+                                    "${latest.systolic}/${latest.diastolic} mmHg" +
+                                        (latest.pulse?.let { " · Puls $it" } ?: "") +
+                                        " (${formatMillis(latest.measuredAt)})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                BpScaleBar(assessment.category)
+                                Text(assessment.detail, style = MaterialTheme.typography.bodySmall)
+                                Text(assessment.targetSummary, style = MaterialTheme.typography.labelSmall)
+                                HorizontalDivider()
+                                WeightStepperRow(
+                                    weightKg = latest.weightKg,
+                                    onDecrease = { vm.stepMeasurementWeight(latest, -1) },
+                                    onIncrease = { vm.stepMeasurementWeight(latest, +1) },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // ---------- Ältere Messungen (Tabelle zum Prüfen & Übernehmen) ----------
                 if (pending.isNotEmpty()) {
                     val selectedCount = pending.count { it.selected }
@@ -388,6 +447,11 @@ fun MainScreen(vm: MainViewModel) {
                                 }
                                 HorizontalDivider()
                                 pending.forEach { item ->
+                                    val itemAssessment = BloodPressureClassifier.assess(
+                                        item.raw.systolic,
+                                        item.raw.diastolic,
+                                        userProfile,
+                                    )
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -399,10 +463,19 @@ fun MainScreen(vm: MainViewModel) {
                                             onCheckedChange = { vm.togglePending(item.key) },
                                         )
                                         Column(Modifier.weight(1f)) {
-                                            Text(
-                                                "${item.raw.systolic}/${item.raw.diastolic}",
-                                                style = MaterialTheme.typography.titleSmall,
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(
+                                                    Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(itemAssessment.category.colorHex)),
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    "${item.raw.systolic}/${item.raw.diastolic}",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                )
+                                            }
                                             item.raw.pulse?.let {
                                                 Text("Puls $it", style = MaterialTheme.typography.bodySmall)
                                             }
@@ -462,11 +535,12 @@ fun MainScreen(vm: MainViewModel) {
                 )
             }
             items(measurements, key = { it.id }) { m ->
+                val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { editMeasurement = m }
-                        .padding(vertical = 4.dp),
+                        .clickable { editMeasurementId = m.id }
+                        .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -474,12 +548,18 @@ fun MainScreen(vm: MainViewModel) {
                             "${m.systolic}/${m.diastolic} mmHg" + (m.pulse?.let { " · Puls $it" } ?: ""),
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        Text(formatMillis(m.measuredAt), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            formatMillis(m.measuredAt) + (m.weightKg?.let { " · ${formatWeight(it)}" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
-                    Text(
-                        if (m.syncedToHc) "✓ HC" else "· offen",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        BpIndicatorBadge(assessment, fullLabel = false)
+                        Text(
+                            if (m.syncedToHc) "✓ HC" else "· offen",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                 }
                 HorizontalDivider()
             }
@@ -558,12 +638,24 @@ fun MainScreen(vm: MainViewModel) {
         )
     }
 
-    editMeasurement?.let { m ->
+    editMeasurementId?.let { id -> measurements.firstOrNull { it.id == id } }?.let { m ->
+        val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
         AlertDialog(
-            onDismissRequest = { editMeasurement = null },
+            onDismissRequest = { editMeasurementId = null },
             title = { Text("${m.systolic}/${m.diastolic} mmHg") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BpIndicatorBadge(assessment, fullLabel = true)
+                    BpScaleBar(assessment.category)
+                    Text(assessment.detail, style = MaterialTheme.typography.bodySmall)
+                    Text(assessment.targetSummary, style = MaterialTheme.typography.labelSmall)
+                    HorizontalDivider()
+                    WeightStepperRow(
+                        weightKg = m.weightKg,
+                        onDecrease = { vm.stepMeasurementWeight(m, -1) },
+                        onIncrease = { vm.stepMeasurementWeight(m, +1) },
+                    )
+                    HorizontalDivider()
                     Text(formatMillis(m.measuredAt))
                     Text("Quelle: ${m.source}", style = MaterialTheme.typography.bodySmall)
                     m.deviceTime?.let {
@@ -572,14 +664,14 @@ fun MainScreen(vm: MainViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { deleteMeasurement = m; editMeasurement = null }) { Text("Löschen") }
+                TextButton(onClick = { deleteMeasurement = m; editMeasurementId = null }) { Text("Löschen") }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { editMeasurement = null }) { Text("Schließen") }
+                    TextButton(onClick = { editMeasurementId = null }) { Text("Schließen") }
                     TextButton(onClick = {
                         val target = m
-                        editMeasurement = null
+                        editMeasurementId = null
                         timeEditTarget = target
                     }) { Text("Zeit ändern") }
                 }
@@ -617,6 +709,79 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Composable
+private fun BpIndicatorBadge(assessment: BpAssessment, fullLabel: Boolean) {
+    val color = Color(assessment.category.colorHex)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = if (fullLabel) assessment.category.label else assessment.category.shortLabel,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+        )
+    }
+}
+
+@Composable
+private fun BpScaleBar(active: BpCategory) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BpCategory.entries.forEach { cat ->
+            val isSelected = cat == active
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(if (isSelected) 10.dp else 5.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(cat.colorHex).copy(alpha = if (isSelected) 1f else 0.25f)),
+            )
+        }
+    }
+}
+
+private fun formatWeight(weightKg: Float): String =
+    String.format(Locale.GERMANY, "%.1f kg", weightKg)
+
+@Composable
+private fun WeightStepperRow(
+    weightKg: Float?,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Gewicht", style = MaterialTheme.typography.labelMedium)
+            Text(
+                weightKg?.let(::formatWeight) ?: "Nicht gesetzt",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        OutlinedButton(
+            onClick = onDecrease,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        ) { Text("−0,1") }
+        OutlinedButton(
+            onClick = onIncrease,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        ) { Text("+0,1") }
+    }
 }
 
 private fun openNotificationSettings(context: Context) {
