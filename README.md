@@ -1,65 +1,68 @@
 # BP Sync
 
-Android-App (Kotlin, Jetpack Compose) zum automatischen Einlesen von Blutdruckmessungen per Bluetooth LE (z. B. Medisana / Transtek `1490BS`), zur lokalen Speicherung, Auswertung, Synchronisation mit **Android Health Connect** sowie zum Export als **PDF-Arztbericht** und **CSV**.
+**English** | [Deutsch](README.de.md)
 
-## Funktionen
+Android app (Kotlin, Jetpack Compose) for automatically importing blood pressure readings via Bluetooth LE (e.g., Medisana / Transtek `1490BS`), storing and analyzing them locally, syncing with **Android Health Connect**, and exporting **PDF doctor reports** and **CSV** files.
 
-- **Bluetooth LE & Hintergrunddienst**
-  - Unterstützt das standardisierte Bluetooth-Blutdruckprofil (Service `0x1810`, Characteristic `0x2A35`, optional RACP `0x2A52`) – ohne vorherige Bluetooth-Kopplung.
-  - Neue Blutdruckgeräte werden nie ungefragt verbunden: Die App fragt per Benachrichtigung oder Dialog, ob das Gerät hinzugefügt werden soll.
-  - Optionaler Vordergrund-/Hintergrunddienst (`SyncService`) zum automatischen Empfangen auch bei geschlossener App.
-  - Stellt auf Wunsch bei jeder Verbindung automatisch die Uhr des Messgeräts (`0x1805`/`0x2A2B` bzw. `0x2A08`) auf Handyzeit und liest den Akkustand (`0x180F`/`0x2A19`) aus.
-- **Aktuelle Messung, ältere Offline-Messungen & manuelle Eingabe**
-  - Die neueste Messung wird direkt mit aktuellem Zeitstempel gespeichert und synchronisiert.
-  - Überträgt das Gerät zusätzlich ältere (offline gespeicherte) Messungen, landen diese automatisch in einer Prüftabelle mit änderbarem Datum/Uhrzeit und Auswahl-Checkboxen.
-  - Über den **+**-Button lassen sich Messungen auch manuell eintragen; zu jeder Messung kann eine Notiz hinterlegt werden.
-  - Duplikatschutz über eindeutige Fingerprints.
-- **Persönliche Daten, Gewicht, Medikation & Blutdruck-Einordnung**
-  - In den Einstellungen können Name, Geburtsdatum, Geschlecht, Gewicht und Medikation gespeichert werden.
-  - Einordnung jeder Messung nach **ESC/ESH-Leitlinie** (7 Stufen von *Niedrig* über *Optimal* / *Normal* bis *Grad 3*) mit Farbskala und altersangepasstem Zielbereich.
-  - Das Gewicht aus den Einstellungen wird zu jeder Messung gespeichert, lässt sich in exakten **0,1-kg-Schritten** (`−0,1` / `+0,1`) anpassen und wird wieder in die Einstellungen übernommen.
-  - Die in den Einstellungen hinterlegte Medikation wird zu jeder Messung gespeichert; per Checkbox lässt sich pro Messung markieren, ob das Medikament eingenommen wurde.
-- **Diagramm & Statistiken**
-  - Interaktives Verlaufsdiagramm für Blutdruck (Systole/Diastole), Puls und Gewicht mit Zeitraumfilter (*7 / 30 / 90 Tage / Alle*), Richtlinien (120 / 140 / 90 mmHg) sowie **Morgen-/Abend- und 7-Tage-Durchschnitt**.
-- **Arztbericht (PDF) & CSV-Export/-Import**
-  - Druckfertiger **A4-Arztbericht (PDF)** mit Zeitraumauswahl, Patientendaten, Kennwerten, Vektor-Verlaufsdiagramm und mehrseitiger Messwert-Tabelle – zum Speichern oder direkten Teilen/Drucken.
-  - **CSV-Export** (Semikolon-getrennt, UTF-8 mit BOM für Excel/LibreOffice) und passender **CSV-Import** mit Duplikaterkennung.
+## Features
+
+- **Bluetooth LE & Background Service**
+  - Supports the standard Bluetooth Blood Pressure Profile (Service `0x1810`, Characteristic `0x2A35`, optional RACP `0x2A52`) without requiring Bluetooth bonding/pairing.
+  - Unknown blood pressure monitors are never connected automatically: the app asks for confirmation via notification or dialog before syncing.
+  - Optional foreground/background service (`SyncService`) to receive readings even when the app is closed, with a shortcut to Android battery optimization settings.
+  - Optionally sets the monitor’s clock (`0x1805`/`0x2A2B` or `0x2A08`) to phone time on every connection and reads the monitor’s battery level (`0x180F`/`0x2A19`).
+- **Latest Readings, Offline History & Manual Entry**
+  - The latest reading is saved immediately with the current timestamp and synced automatically.
+  - Additional older offline readings sent by the monitor are staged in a review table where date/time can be adjusted and entries selected before importing.
+  - Add manual measurements via the **+** button and attach custom notes to any measurement.
+  - Duplicate prevention via unique fingerprints.
+- **Personal Data, Weight, Medication & Blood Pressure Classification**
+  - Store optional name, date of birth, gender, weight, and medication in Settings.
+  - Automatic classification according to **ESC/ESH guidelines** (7 levels from *Low* and *Optimal* to *Grade 3*) with a color scale and age-adjusted target ranges.
+  - Current weight from Settings is attached to each measurement, adjustable in exact **0.1 kg steps** (`−0.1` / `+0.1`), and saved back to Settings.
+  - Configured medication is stored with each measurement; toggle *Medication taken* per reading.
+- **Charts & Analytics**
+  - Interactive blood pressure (systolic/diastolic), pulse, and weight trend charts with time range filters (*7 / 30 / 90 days / All*), reference guidelines (120 / 140 / 90 mmHg), plus **morning/evening and 7-day averages**.
+- **PDF Doctor Report & CSV Export/Import**
+  - Printable **A4 PDF doctor report** with time range selection, patient info, summary metrics, vector trend chart, and multi-page measurement table – save or share/print directly.
+  - **CSV export** (semicolon-separated, UTF-8 with BOM for Excel/LibreOffice) and **CSV import** with deduplication.
 - **Android Health Connect**
-  - Einzeln schaltbare Synchronisation für **Blutdruck**, **Puls (Herzfrequenz)** und **Gewicht**; nachträgliche Zeit- und Gewichtsänderungen aktualisieren bestehende Einträge (stabile `clientRecordId`), Löschen entfernt sie auch aus Health Connect.
-- **Mess-Erinnerungen**
-  - Konfigurierbare tägliche Morgen- und Abend-Erinnerungen (inkl. Neuplanung nach Geräteneustart).
+  - Individual toggles to sync **Blood pressure**, **Pulse (Heart rate)**, and **Weight**; later time or weight edits update existing records via stable `clientRecordId`, and deletions remove them from Health Connect as well.
+- **Measurement Reminders & Multilingual UI**
+  - Configurable daily morning and evening measurement reminders (rescheduled automatically after reboot).
+  - Available in **English** and **German** (follows Android system language or switchable inside Settings / Android per-app language settings).
 
-## Datenschutz
+## Privacy
 
-Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät gespeichert (`bpsync.db` in Room/SQLite und `SharedPreferences`) und nur auf Wunsch an **Android Health Connect** übertragen. Es gibt kein Nutzerkonto, keine Cloud und kein Tracking.
+All measurements and settings are stored strictly locally on the device (`bpsync.db` in Room/SQLite and `SharedPreferences`) and optionally written to **Android Health Connect**. No account, no cloud, and no tracking.
 
-## Projekt bauen & testen
+## Build & Test
 
-### Voraussetzungen
-- Android Studio (mit JDK 17–25)
-- Android-Gerät ab Android 9 (API 28) für Bluetooth LE (Health Connect ist ab Android 14 integriert, darunter über den Play Store verfügbar)
+### Requirements
+- Android Studio (JDK 17–25)
+- Physical Android device running Android 9 (API 28) or higher for Bluetooth LE (Health Connect is built into Android 14+ and available via Google Play on earlier versions)
 
-### Gradle-Befehle
+### Gradle Commands
 ```bash
-# Debug-APK bauen
+# Build debug APK
 ./gradlew :app:assembleDebug
 
-# Unit-Tests ausführen
+# Run unit tests
 ./gradlew :app:testDebugUnitTest
 ```
 
-### Tech-Stack
+### Tech Stack
 - Kotlin, Jetpack Compose (Material 3, Edge-to-Edge)
-- Room (SQLite) mit KSP
+- Room (SQLite) with KSP
 - Android Health Connect SDK (`androidx.health.connect:connect-client`)
 - Gradle 9.9.4 / Android Gradle Plugin 9.5.3 (`minSdk 28`, `targetSdk 35`, `compileSdk 36`)
 
-## Hinweis
+## Disclaimer
 
-Diese App dient der persönlichen Dokumentation und Übersicht. Die Blutdruck-Einordnung orientiert sich an der ESC/ESH-Leitlinie für Erwachsene und ersetzt keine ärztliche Beratung, Diagnose oder Behandlung.
+This app is intended for personal record-keeping and overview only. Blood pressure classifications follow ESC/ESH guidelines for adults and do not replace professional medical advice, diagnosis, or treatment.
 
-## Lizenz
+## License
 
 Copyright © 2026 Steffen Sindzinski
 
-Dieses Projekt steht unter der **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – Details siehe [LICENSE](LICENSE).
+This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) – see [LICENSE](LICENSE) for details.
