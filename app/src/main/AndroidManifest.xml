@@ -11,6 +11,11 @@
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Hintergrunddienst und Benachrichtigungen -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Health Connect -->
     <uses-permission android:name="android.permission.health.WRITE_BLOOD_PRESSURE" />
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
@@ -37,6 +42,17 @@
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
+
+        <!-- Hintergrunddienst: wartet auf das bekannte Messgerät und synchronisiert automatisch -->
+        <service
+            android:name=".sync.SyncService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Antwort auf die Rückfrage "Neues Blutdruckgerät hinzufügen?" -->
+        <receiver
+            android:name=".sync.DeviceDecisionReceiver"
+            android:exported="false" />
 
         <!-- Health Connect: Berechtigungsnutzung anzeigen (Android 14+) -->
         <activity-alias

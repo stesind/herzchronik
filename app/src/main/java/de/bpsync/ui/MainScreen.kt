@@ -1,10 +1,14 @@
 package de.bpsync.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -43,11 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.bpsync.data.Measurement
+import de.bpsync.sync.Notifications
 import java.time.LocalDate
 
 private const val HOUR = 3_600_000L
@@ -113,14 +119,26 @@ fun MainScreen(vm: MainViewModel) {
         }
     }
 
-    // Benachrichtigungen (Android 13+): für die Rückfrage zu neuen Geräten. Optional, es gibt den Dialog als Ersatz.
+    // Benachrichtigungen (Android 13+): für Dienst-, Rückfrage- und Ergebnis-Benachrichtigungen.
+    var notificationsEnabled by remember { mutableStateOf(Notifications.canPost(context)) }
+    var openSettingsIfDenied by remember { mutableStateOf(false) }
     var afterNotifPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (!granted) {
-            vm.showMessage("Ohne Benachrichtigungen erscheint die Rückfrage zu neuen Geräten nur in der App.")
+        notificationsEnabled = Notifications.canPost(context)
+        if (granted || notificationsEnabled) {
+            vm.refreshServiceNotification()
+        } else if (openSettingsIfDenied) {
+            val activity = context.findActivity()
+            val canAskAgain = Build.VERSION.SDK_INT >= 33 && activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+            if (!canAskAgain) openNotificationSettings(context)
+            else vm.showMessage("Ohne Benachrichtigungen werden Dienst- und Messmeldungen nicht angezeigt.")
+        } else {
+            vm.showMessage("Ohne Benachrichtigungen werden Dienst- und Messmeldungen nicht angezeigt.")
         }
+        openSettingsIfDenied = false
         afterNotifPermission?.invoke()
         afterNotifPermission = null
     }
@@ -140,6 +158,7 @@ fun MainScreen(vm: MainViewModel) {
     // Beim Fortsetzen: Suche starten (bei sichtbarer App, wenn der Schalter an ist) und den
     // Hintergrunddienst bei Bedarf starten. Beim Pausieren läuft nur noch der Dienst weiter.
     LifecycleResumeEffect(Unit) {
+        notificationsEnabled = Notifications.canPost(context)
         withBle { vm.onForeground() }
         onPauseOrDispose { vm.onBackground() }
     }
@@ -244,6 +263,32 @@ fun MainScreen(vm: MainViewModel) {
                                 "der offenen App ein.",
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (serviceEnabled && !notificationsEnabled) {
+                            Text(
+                                "Benachrichtigungen sind deaktiviert – Android blendet die Hintergrunddienst- und " +
+                                    "Ergebnis-Benachrichtigungen daher aus.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    val needsRuntimeGrant = Build.VERSION.SDK_INT >= 33 &&
+                                        ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS,
+                                        ) != PackageManager.PERMISSION_GRANTED
+                                    if (needsRuntimeGrant) {
+                                        openSettingsIfDenied = true
+                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        openNotificationSettings(context)
+                                    }
+                                }) { Text("Benachrichtigungen erlauben") }
+                                TextButton(onClick = { openNotificationSettings(context) }) {
+                                    Text("Einstellungen")
+                                }
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(checked = clockSync, onCheckedChange = { vm.setClockSync(it) })
                             Spacer(Modifier.width(8.dp))
@@ -523,5 +568,23 @@ fun MainScreen(vm: MainViewModel) {
             },
             dismissButton = { TextButton(onClick = { deleteMeasurement = null }) { Text("Abbrechen") } },
         )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure {
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(fallback)
     }
 }

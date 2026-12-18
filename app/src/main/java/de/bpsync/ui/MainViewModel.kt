@@ -12,6 +12,7 @@ import de.bpsync.BpApp
 import de.bpsync.ble.RawMeasurement
 import de.bpsync.data.CsvExporter
 import de.bpsync.data.Measurement
+import de.bpsync.sync.Notifications
 import de.bpsync.sync.SyncOutcome
 import de.bpsync.sync.SyncService
 import de.bpsync.sync.toEntity
@@ -155,6 +156,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Aktualisiert die Dienst-Benachrichtigung sofort (z. B. nachdem die Berechtigung erteilt wurde). */
+    fun refreshServiceNotification() {
+        if (bpApp.serviceRunning) {
+            Notifications.updateService(bpApp, ble.state.value.status)
+        }
+    }
+
     // ---------- Uhr des Geräts stellen ----------
 
     private val _clockSync = MutableStateFlow(prefs.getBoolean("clock_sync", false))
@@ -175,6 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ble.setUiVisible(true)
         _serviceEnabled.value = bpApp.serviceEnabled // der Dienst kann über seine Benachrichtigung beendet worden sein
         if (bpApp.serviceEnabled && !bpApp.serviceRunning) startService()
+        refreshServiceNotification()
         bpApp.reconcileScanning()
     }
 
