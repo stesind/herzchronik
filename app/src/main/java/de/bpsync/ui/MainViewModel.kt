@@ -62,10 +62,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _hcState = MutableStateFlow(HcState.CHECKING)
     val hcState = _hcState.asStateFlow()
 
+    private val _writeBp = MutableStateFlow(prefs.getBoolean("write_bp", true))
+    val writeBp = _writeBp.asStateFlow()
+
     private val _writePulse = MutableStateFlow(prefs.getBoolean("write_pulse", true))
     val writePulse = _writePulse.asStateFlow()
 
-    val hcPermissions get() = hc.permissions
+    private val _writeWeight = MutableStateFlow(prefs.getBoolean("write_weight", false))
+    val writeWeight = _writeWeight.asStateFlow()
+
+    val hcPermissions get() = hc.permissionsFor(_writeBp.value, _writePulse.value, _writeWeight.value)
 
     init {
         viewModelScope.launch {
@@ -222,9 +228,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setMeasurementWeight(m: Measurement, weightKg: Float?) {
         viewModelScope.launch {
             val rounded = weightKg?.let(::roundWeightTenths)
-            dao.update(m.copy(weightKg = rounded, updatedAt = System.currentTimeMillis()))
+            val needsResync = _writeWeight.value && rounded != null
+            dao.update(
+                m.copy(
+                    weightKg = rounded,
+                    syncedToHc = if (needsResync) false else m.syncedToHc,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
             if (rounded != null) {
                 bpApp.userProfile.setWeightKg(rounded)
+            }
+            if (needsResync) {
+                syncUnsynced()
             }
         }
     }
@@ -260,7 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun refreshHcNow(): HcState {
         val state = when (hc.sdkStatus()) {
             HealthConnectClient.SDK_AVAILABLE ->
-                if (runCatching { hc.hasPermissions() }.getOrDefault(false)) HcState.READY
+                if (runCatching { hc.hasPermissions(hcPermissions) }.getOrDefault(false)) HcState.READY
                 else HcState.NEEDS_PERMISSION
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HcState.UPDATE_REQUIRED
             else -> HcState.UNAVAILABLE
@@ -277,9 +293,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setWriteBp(value: Boolean) {
+        prefs.edit().putBoolean("write_bp", value).apply()
+        _writeBp.value = value
+        refreshHc()
+    }
+
     fun setWritePulse(value: Boolean) {
         prefs.edit().putBoolean("write_pulse", value).apply()
         _writePulse.value = value
+        refreshHc()
+    }
+
+    fun setWriteWeight(value: Boolean) {
+        prefs.edit().putBoolean("write_weight", value).apply()
+        _writeWeight.value = value
+        refreshHc()
     }
 
     fun syncNow() {
@@ -287,6 +316,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             when (val outcome = syncUnsynced()) {
                 is SyncOutcome.Synced -> _message.value = "${outcome.count} Messung(en) synchronisiert"
                 SyncOutcome.NothingToDo -> _message.value = "Alles bereits synchronisiert"
+                SyncOutcome.Disabled -> _message.value = "Health-Connect-Synchronisation ist deaktiviert"
                 SyncOutcome.NotReady -> _message.value = "Health Connect ist noch nicht eingerichtet"
                 is SyncOutcome.Failed -> _message.value = outcome.message
             }

@@ -68,7 +68,9 @@ fun SettingsScreen(
     notificationsEnabled: Boolean,
     clockSync: Boolean,
     hcState: HcState,
+    writeBp: Boolean,
     writePulse: Boolean,
+    writeWeight: Boolean,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onBirthDateChange: (LocalDate?) -> Unit,
@@ -84,7 +86,9 @@ fun SettingsScreen(
     onManualScan: () -> Unit,
     onOpenHcPlayStore: () -> Unit,
     onRequestHcPermissions: () -> Unit,
+    onWriteBpChange: (Boolean) -> Unit,
     onWritePulseChange: (Boolean) -> Unit,
+    onWriteWeightChange: (Boolean) -> Unit,
     onSyncNow: () -> Unit,
 ) {
     var showInfo by remember { mutableStateOf(false) }
@@ -314,6 +318,7 @@ fun SettingsScreen(
 
             // ---------- Health Connect ----------
             item {
+                val anyHcEnabled = writeBp || writePulse || writeWeight
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Health Connect", style = MaterialTheme.typography.titleMedium)
@@ -324,18 +329,43 @@ fun SettingsScreen(
                                 Text("Health Connect muss installiert bzw. aktualisiert werden.")
                                 Button(onClick = onOpenHcPlayStore) { Text("Im Play Store öffnen") }
                             }
-                            HcState.NEEDS_PERMISSION -> {
-                                Text("Zugriff auf Blutdruck und Herzfrequenz ist noch nicht erteilt.")
-                                Button(onClick = onRequestHcPermissions) { Text("Berechtigungen erteilen") }
-                            }
-                            HcState.READY -> {
-                                Text("Verbunden. Neue Messungen werden automatisch geschrieben.")
+                            HcState.NEEDS_PERMISSION, HcState.READY -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(checked = writeBp, onCheckedChange = onWriteBpChange)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Blutdruck synchronisieren")
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Switch(checked = writePulse, onCheckedChange = onWritePulseChange)
                                     Spacer(Modifier.width(8.dp))
                                     Text("Puls als Herzfrequenz mitschreiben")
                                 }
-                                OutlinedButton(onClick = onSyncNow) { Text("Jetzt synchronisieren") }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(checked = writeWeight, onCheckedChange = onWriteWeightChange)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Gewicht synchronisieren")
+                                }
+                                when {
+                                    !anyHcEnabled -> Text(
+                                        "Synchronisation deaktiviert.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    hcState == HcState.NEEDS_PERMISSION -> {
+                                        Text(
+                                            "Für die gewählten Daten fehlen noch Health-Connect-Berechtigungen.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                        Button(onClick = onRequestHcPermissions) { Text("Berechtigungen erteilen") }
+                                    }
+                                    else -> {
+                                        Text(
+                                            "Verbunden. Neue Messungen werden automatisch geschrieben.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                        OutlinedButton(onClick = onSyncNow) { Text("Jetzt synchronisieren") }
+                                    }
+                                }
                             }
                         }
                     }

@@ -100,7 +100,9 @@ fun MainScreen(vm: MainViewModel) {
     val pendingNew by vm.pendingNewDevice.collectAsStateWithLifecycle()
     val serviceEnabled by vm.serviceEnabled.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val writeBp by vm.writeBp.collectAsStateWithLifecycle()
     val writePulse by vm.writePulse.collectAsStateWithLifecycle()
+    val writeWeight by vm.writeWeight.collectAsStateWithLifecycle()
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
     val userProfile by vm.userProfile.collectAsStateWithLifecycle()
@@ -231,7 +233,9 @@ fun MainScreen(vm: MainViewModel) {
             notificationsEnabled = notificationsEnabled,
             clockSync = clockSync,
             hcState = hcState,
+            writeBp = writeBp,
             writePulse = writePulse,
+            writeWeight = writeWeight,
             snackbar = snackbar,
             onBack = { showSettings = false },
             onBirthDateChange = { vm.setBirthDate(it) },
@@ -250,7 +254,9 @@ fun MainScreen(vm: MainViewModel) {
             onManualScan = { withBle { vm.startScan(); showScan = true } },
             onOpenHcPlayStore = { openHcPlayStore() },
             onRequestHcPermissions = { hcLauncher.launch(vm.hcPermissions) },
+            onWriteBpChange = { vm.setWriteBp(it) },
             onWritePulseChange = { vm.setWritePulse(it) },
+            onWriteWeightChange = { vm.setWriteWeight(it) },
             onSyncNow = { vm.syncNow() },
         )
     } else {
@@ -333,38 +339,26 @@ fun MainScreen(vm: MainViewModel) {
                     }
                 }
 
-                // ---------- Health Connect (kompakt) ----------
+                // ---------- Health Connect (nur Statusanzeige) ----------
                 item {
+                    val syncedTypes = buildList {
+                        if (writeBp) add("Blutdruck")
+                        if (writePulse) add("Puls")
+                        if (writeWeight) add("Gewicht")
+                    }
+                    val hcSummary = when {
+                        hcState == HcState.CHECKING -> "Prüfe …"
+                        hcState == HcState.UNAVAILABLE -> "Nicht verfügbar"
+                        hcState == HcState.UPDATE_REQUIRED -> "Nicht aktiv (Update in den Einstellungen erforderlich)"
+                        syncedTypes.isEmpty() -> "Synchronisation deaktiviert"
+                        hcState == HcState.NEEDS_PERMISSION ->
+                            "Nicht aktiv – Berechtigungen in den Einstellungen erteilen (${syncedTypes.joinToString(", ")})"
+                        else -> "Aktiv: ${syncedTypes.joinToString(", ")}"
+                    }
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Health Connect", style = MaterialTheme.typography.titleMedium)
-                            when (hcState) {
-                                HcState.CHECKING -> Text("Prüfe …")
-                                HcState.UNAVAILABLE -> Text("Health Connect ist auf diesem Gerät nicht verfügbar.")
-                                HcState.UPDATE_REQUIRED -> {
-                                    Text("Health Connect muss installiert bzw. aktualisiert werden.")
-                                    Button(onClick = { openHcPlayStore() }) { Text("Im Play Store öffnen") }
-                                }
-                                HcState.NEEDS_PERMISSION -> {
-                                    Text("Zugriff auf Blutdruck und Herzfrequenz ist noch nicht erteilt.")
-                                    Button(onClick = { hcLauncher.launch(vm.hcPermissions) }) {
-                                        Text("Berechtigungen erteilen")
-                                    }
-                                }
-                                HcState.READY -> {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            "Verbunden",
-                                            modifier = Modifier.weight(1f),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                        OutlinedButton(onClick = { vm.syncNow() }) { Text("Jetzt synchronisieren") }
-                                    }
-                                }
-                            }
+                            Text(hcSummary, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
