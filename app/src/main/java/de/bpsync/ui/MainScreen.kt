@@ -13,8 +13,10 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -469,7 +472,14 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                             userProfile,
                         )
                         item {
-                            Card(Modifier.fillMaxWidth()) {
+                            val isDark = isSystemInDarkTheme()
+                            val cardBg = if (isDark) Color(0xFF192B1F) else Color(0xFFEAF5ED)
+                            val cardBorder = if (isDark) Color(0xFF3E6B4B) else Color(0xFFB7DEC3)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = cardBg),
+                                border = BorderStroke(1.dp, cardBorder),
+                            ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -523,7 +533,14 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                         val selectedCount = pending.count { it.selected }
                         val allSelected = selectedCount == pending.size
                         item {
-                            Card(Modifier.fillMaxWidth()) {
+                            val isDark = isSystemInDarkTheme()
+                            val cardBg = if (isDark) Color(0xFF192B1F) else Color(0xFFEAF5ED)
+                            val cardBorder = if (isDark) Color(0xFF3E6B4B) else Color(0xFFB7DEC3)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = cardBg),
+                                border = BorderStroke(1.dp, cardBorder),
+                            ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
                                         stringResource(R.string.main_older_title, pending.size),
