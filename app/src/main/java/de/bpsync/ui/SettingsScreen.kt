@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
@@ -32,8 +33,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +52,7 @@ import de.bpsync.ble.FoundDevice
 import de.bpsync.data.BloodPressureClassifier
 import de.bpsync.data.Gender
 import de.bpsync.data.UserProfile
+import de.bpsync.sync.ReminderSettings
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -71,6 +75,7 @@ fun SettingsScreen(
     writeBp: Boolean,
     writePulse: Boolean,
     writeWeight: Boolean,
+    reminders: ReminderSettings,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onBirthDateChange: (LocalDate?) -> Unit,
@@ -90,9 +95,11 @@ fun SettingsScreen(
     onWritePulseChange: (Boolean) -> Unit,
     onWriteWeightChange: (Boolean) -> Unit,
     onSyncNow: () -> Unit,
+    onRemindersChange: (ReminderSettings) -> Unit,
 ) {
     var showInfo by remember { mutableStateOf(false) }
     var showBirthDatePicker by remember { mutableStateOf(false) }
+    var editingMorningReminder by remember { mutableStateOf<Boolean?>(null) }
     var weightText by remember(userProfile.weightKg) {
         mutableStateOf(
             userProfile.weightKg?.let { w ->
@@ -372,6 +379,53 @@ fun SettingsScreen(
                 }
             }
 
+            // ---------- Mess-Erinnerungen ----------
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Mess-Erinnerungen", style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Switch(
+                                checked = reminders.morningEnabled,
+                                onCheckedChange = { on -> onRemindersChange(reminders.copy(morningEnabled = on)) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Morgens", modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { editingMorningReminder = true }) {
+                                Text(String.format(Locale.GERMANY, "%02d:%02d", reminders.morningHour, reminders.morningMinute))
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Switch(
+                                checked = reminders.eveningEnabled,
+                                onCheckedChange = { on -> onRemindersChange(reminders.copy(eveningEnabled = on)) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Abends", modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { editingMorningReminder = false }) {
+                                Text(String.format(Locale.GERMANY, "%02d:%02d", reminders.eveningHour, reminders.eveningMinute))
+                            }
+                        }
+                        if ((reminders.morningEnabled || reminders.eveningEnabled) && !notificationsEnabled) {
+                            Text(
+                                "Benachrichtigungen sind deaktiviert – Erinnerungen können erst nach Freigabe angezeigt werden.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            OutlinedButton(onClick = onRequestNotifications) {
+                                Text("Benachrichtigungen erlauben")
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---------- Benachrichtigungen ----------
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -410,5 +464,30 @@ fun SettingsScreen(
             },
             dismissButton = { TextButton(onClick = { showBirthDatePicker = false }) { Text("Abbrechen") } },
         ) { DatePicker(state = state) }
+    }
+
+    editingMorningReminder?.let { isMorning ->
+        val state = rememberTimePickerState(
+            initialHour = if (isMorning) reminders.morningHour else reminders.eveningHour,
+            initialMinute = if (isMorning) reminders.morningMinute else reminders.eveningMinute,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { editingMorningReminder = null },
+            title = { Text(if (isMorning) "Morgen-Erinnerung" else "Abend-Erinnerung") },
+            text = { TimePicker(state = state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updated = if (isMorning) {
+                        reminders.copy(morningHour = state.hour, morningMinute = state.minute)
+                    } else {
+                        reminders.copy(eveningHour = state.hour, eveningMinute = state.minute)
+                    }
+                    onRemindersChange(updated)
+                    editingMorningReminder = null
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { editingMorningReminder = null }) { Text("Abbrechen") } },
+        )
     }
 }

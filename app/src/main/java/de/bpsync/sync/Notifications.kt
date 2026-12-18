@@ -19,10 +19,12 @@ object Notifications {
     private const val CH_SERVICE = "service"
     private const val CH_NEW_DEVICE = "new_device"
     private const val CH_RESULT = "result"
+    private const val CH_REMINDER = "reminder"
 
     const val ID_SERVICE = 1
     private const val ID_NEW_DEVICE = 2
     private const val ID_RESULT = 3
+    private const val ID_REMINDER = 4
 
     const val ACTION_ADD = "de.bpsync.action.ADD_DEVICE"
     const val ACTION_IGNORE = "de.bpsync.action.IGNORE_DEVICE"
@@ -47,6 +49,11 @@ object Notifications {
         nm.createNotificationChannel(
             NotificationChannel(CH_RESULT, "Messungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Ergebnis der automatischen Synchronisation"
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_REMINDER, "Mess-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Tägliche Erinnerung an die Blutdruckmessung"
             },
         )
     }
@@ -136,5 +143,21 @@ object Notifications {
             .setContentIntent(openApp(context))
             .build()
         NotificationManagerCompat.from(context).notify(ID_RESULT, notification)
+    }
+
+    // ---------- Mess-Erinnerung ----------
+
+    fun showReminder(context: Context, isMorning: Boolean) {
+        if (!canPost(context)) return
+        val title = if (isMorning) "Morgen-Messung" else "Abend-Messung"
+        val text = "Zeit für deine Blutdruckmessung."
+        val notification = NotificationCompat.Builder(context, CH_REMINDER)
+            .setSmallIcon(ICON)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(ID_REMINDER, notification)
     }
 }
