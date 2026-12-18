@@ -10,7 +10,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.bpsync.BpApp
 import de.bpsync.data.CsvExporter
+import de.bpsync.data.Gender
 import de.bpsync.data.Measurement
+import de.bpsync.data.UserProfile
+import de.bpsync.data.roundWeightTenths
+import de.bpsync.data.stepWeightTenths
 import de.bpsync.sync.Notifications
 import de.bpsync.sync.PendingItem
 import de.bpsync.sync.SyncOutcome
@@ -23,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 enum class HcState { CHECKING, UNAVAILABLE, UPDATE_REQUIRED, NEEDS_PERMISSION, READY }
 
@@ -48,6 +53,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Ältere Messungen vom Gerät, die in der Tabelle geprüft und übernommen werden können. */
     val pending: StateFlow<List<PendingItem>> = coordinator.pendingOlder
 
+    /** Persönliche Profildaten (Geburtsdatum, Geschlecht, Gewicht). */
+    val userProfile: StateFlow<UserProfile> = bpApp.userProfile.profile
+
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
@@ -66,6 +74,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ble.setClockSync(prefs.getBoolean("clock_sync", false))
         refreshHc()
     }
+
+    fun setBirthDate(date: LocalDate?) = bpApp.userProfile.setBirthDate(date)
+    fun setGender(gender: Gender) = bpApp.userProfile.setGender(gender)
+    fun setWeightKg(weightKg: Float?) = bpApp.userProfile.setWeightKg(weightKg)
 
     // ---------- Geräte ----------
 
@@ -197,6 +209,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dao.update(m.copy(measuredAt = newMillis, syncedToHc = false, updatedAt = System.currentTimeMillis()))
             val outcome = syncUnsynced()
             if (outcome is SyncOutcome.Failed) _message.value = outcome.message
+        }
+    }
+
+    /** Ändert das Gewicht einer Messung in 0,1-kg-Schritten und speichert es in der Datenbank. */
+    fun stepMeasurementWeight(m: Measurement, deltaTenths: Int) {
+        val next = stepWeightTenths(m.weightKg, deltaTenths, fallback = bpApp.userProfile.profile.value.weightKg)
+        setMeasurementWeight(m, next)
+    }
+
+    fun setMeasurementWeight(m: Measurement, weightKg: Float?) {
+        viewModelScope.launch {
+            val rounded = weightKg?.let(::roundWeightTenths)
+            dao.update(m.copy(weightKg = rounded, updatedAt = System.currentTimeMillis()))
+            // Bei Änderung an der aktuellsten Messung auch das aktuelle Profilgewicht aktualisieren.
+            if (measurements.value.firstOrNull()?.id == m.id && rounded != null) {
+                bpApp.userProfile.setWeightKg(rounded)
+            }
         }
     }
 

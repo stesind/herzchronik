@@ -33,4 +33,5 @@ data class Measurement(
     val fingerprint: String? = null,
     val syncedToHc: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis(),
+    val weightKg: Float? = null,
 )

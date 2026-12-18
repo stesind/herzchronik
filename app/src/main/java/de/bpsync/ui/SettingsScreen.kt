@@ -11,16 +11,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -28,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,13 +42,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.bpsync.ble.BleUiState
 import de.bpsync.ble.FoundDevice
+import de.bpsync.data.BloodPressureClassifier
+import de.bpsync.data.Gender
+import de.bpsync.data.UserProfile
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val birthDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    userProfile: UserProfile,
     known: List<FoundDevice>,
     ble: BleUiState,
     autoEnabled: Boolean,
@@ -53,6 +71,9 @@ fun SettingsScreen(
     writePulse: Boolean,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
+    onBirthDateChange: (LocalDate?) -> Unit,
+    onGenderChange: (Gender) -> Unit,
+    onWeightChange: (Float?) -> Unit,
     onAutoEnabledChange: (Boolean) -> Unit,
     onServiceEnabledChange: (Boolean) -> Unit,
     onRequestNotifications: () -> Unit,
@@ -66,6 +87,15 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
 ) {
     var showInfo by remember { mutableStateOf(false) }
+    var showBirthDatePicker by remember { mutableStateOf(false) }
+    var weightText by remember(userProfile.weightKg) {
+        mutableStateOf(
+            userProfile.weightKg?.let { w ->
+                if (w % 1f == 0f) w.toInt().toString()
+                else String.format(Locale.GERMANY, "%.1f", w)
+            }.orEmpty(),
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -93,6 +123,76 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // ---------- Persönliche Daten ----------
+            item {
+                val age = userProfile.ageYears()
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Persönliche Daten", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Geburtsdatum: " + (userProfile.birthDate?.let { d ->
+                                val formatted = d.format(birthDateFormat)
+                                if (age != null) "$formatted ($age Jahre)" else formatted
+                            } ?: "Nicht angegeben"),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            OutlinedButton(onClick = { showBirthDatePicker = true }) {
+                                Text(if (userProfile.birthDate == null) "Geburtsdatum wählen" else "Ändern")
+                            }
+                            if (userProfile.birthDate != null) {
+                                TextButton(onClick = { onBirthDateChange(null) }) { Text("Entfernen") }
+                            }
+                        }
+
+                        Text("Geschlecht", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Gender.entries.forEach { g ->
+                                FilterChip(
+                                    selected = userProfile.gender == g,
+                                    onClick = { onGenderChange(g) },
+                                    label = { Text(g.label) },
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = weightText,
+                            onValueChange = { raw ->
+                                val filtered = raw.filter { it.isDigit() || it == ',' || it == '.' }
+                                weightText = filtered
+                                val parsed = filtered.replace(',', '.').toFloatOrNull()
+                                when {
+                                    filtered.isBlank() -> onWeightChange(null)
+                                    parsed != null && parsed in 20f..350f -> onWeightChange(parsed)
+                                }
+                            },
+                            label = { Text("Gewicht") },
+                            suffix = { Text("kg") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Text(
+                            BloodPressureClassifier.targetSummary(userProfile),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            "Einordnung nach ESC/ESH-Leitlinie (WHO) mit altersangepasstem Zielbereich – ersetzt keine ärztliche Bewertung.",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+
             // ---------- Bluetooth & Hintergrunddienst ----------
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -245,5 +345,26 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showBirthDatePicker) {
+        val defaultDate = userProfile.birthDate ?: LocalDate.of(1980, 1, 1)
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = defaultDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = 1900..LocalDate.now().year,
+        )
+        DatePickerDialog(
+            onDismissRequest = { showBirthDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        val picked = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+                        if (!picked.isAfter(LocalDate.now())) onBirthDateChange(picked)
+                    }
+                    showBirthDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showBirthDatePicker = false }) { Text("Abbrechen") } },
+        ) { DatePicker(state = state) }
     }
 }

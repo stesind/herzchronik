@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * CSV-Export: Trennzeichen Semikolon, UTF-8 mit BOM, damit deutsches Excel/LibreOffice
@@ -19,7 +20,7 @@ object CsvExporter {
     val header = listOf(
         "id", "datum", "uhrzeit", "zeitstempel_iso",
         "systolisch_mmHg", "diastolisch_mmHg", "puls_bpm", "mittlerer_druck_mmHg",
-        "quelle", "geraetezeit", "unregelmaessiger_puls", "health_connect",
+        "gewicht_kg", "quelle", "geraetezeit", "unregelmaessiger_puls", "health_connect",
     )
 
     fun toCsv(list: List<Measurement>, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -39,6 +40,7 @@ object CsvExporter {
                 m.diastolic.toString(),
                 m.pulse?.toString().orEmpty(),
                 m.meanArterial?.toString().orEmpty(),
+                m.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty(),
                 m.source,
                 deviceTime.orEmpty(),
                 if (m.irregularPulse) "ja" else "nein",

@@ -7,6 +7,7 @@ import de.bpsync.ble.BpBleManager
 import de.bpsync.ble.FoundDevice
 import de.bpsync.data.AppDatabase
 import de.bpsync.data.KnownDevices
+import de.bpsync.data.UserProfileStore
 import de.bpsync.health.HealthConnectSync
 import de.bpsync.sync.Notifications
 import de.bpsync.sync.SyncCoordinator
@@ -24,11 +25,14 @@ class BpApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val db: AppDatabase by lazy {
-        Room.databaseBuilder(this, AppDatabase::class.java, "bpsync.db").build()
+        Room.databaseBuilder(this, AppDatabase::class.java, "bpsync.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
     }
     val ble: BpBleManager by lazy { BpBleManager(this) }
     val hc: HealthConnectSync by lazy { HealthConnectSync(this) }
     val knownDevices: KnownDevices by lazy { KnownDevices(this) }
+    val userProfile: UserProfileStore by lazy { UserProfileStore(this) }
     val coordinator: SyncCoordinator by lazy { SyncCoordinator(this) }
 
     private val prefs by lazy { getSharedPreferences("bpsync", Context.MODE_PRIVATE) }

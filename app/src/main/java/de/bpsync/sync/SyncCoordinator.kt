@@ -4,6 +4,7 @@ import androidx.health.connect.client.HealthConnectClient
 import de.bpsync.BpApp
 import de.bpsync.ble.RawMeasurement
 import de.bpsync.data.Measurement
+import de.bpsync.data.roundWeightTenths
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -32,9 +33,10 @@ data class PendingItem(
     val raw: RawMeasurement,
     val measuredAt: Long,
     val selected: Boolean = true,
+    val weightKg: Float? = null,
 )
 
-fun RawMeasurement.toEntity(measuredAt: Long, source: String) = Measurement(
+fun RawMeasurement.toEntity(measuredAt: Long, source: String, weightKg: Float? = null) = Measurement(
     systolic = systolic,
     diastolic = diastolic,
     pulse = pulse,
@@ -47,6 +49,7 @@ fun RawMeasurement.toEntity(measuredAt: Long, source: String) = Measurement(
     bodyMovement = bodyMovement,
     fingerprint = fingerprint(),
     updatedAt = System.currentTimeMillis(),
+    weightKg = weightKg?.let(::roundWeightTenths),
 )
 
 /**
@@ -115,7 +118,8 @@ class SyncCoordinator(private val app: BpApp) {
         val stagedOlder = stageOlder(older, excludeFingerprint = latest.fingerprint())
 
         val label = "${latest.systolic}/${latest.diastolic}"
-        val id = dao.insert(latest.toEntity(System.currentTimeMillis(), "aktuell"))
+        val currentWeight = app.userProfile.profile.value.weightKg?.let(::roundWeightTenths)
+        val id = dao.insert(latest.toEntity(System.currentTimeMillis(), "aktuell", currentWeight))
         val olderSuffix = if (stagedOlder > 0) {
             " $stagedOlder ältere Messung(en) warten zur Prüfung in der App."
         } else {
@@ -155,11 +159,13 @@ class SyncCoordinator(private val app: BpApp) {
         }
         if (fresh.isEmpty()) return 0
         val now = System.currentTimeMillis()
+        val currentWeight = app.userProfile.profile.value.weightKg?.let(::roundWeightTenths)
         val items = fresh.map { raw ->
             PendingItem(
                 key = keyCounter++,
                 raw = raw,
                 measuredAt = raw.deviceTime?.atZone(zone)?.toInstant()?.toEpochMilli() ?: now,
+                weightKg = currentWeight,
             )
         }
         _pendingOlder.value = (_pendingOlder.value + items).sortedBy { it.measuredAt }
@@ -207,7 +213,7 @@ class SyncCoordinator(private val app: BpApp) {
     suspend fun commitPending(): String {
         val items = _pendingOlder.value.filter { it.selected }
         if (items.isEmpty()) return "Keine Messung ausgewählt"
-        val ids = dao.insertAll(items.map { it.raw.toEntity(it.measuredAt, "historie") })
+        val ids = dao.insertAll(items.map { it.raw.toEntity(it.measuredAt, "historie", it.weightKg) })
         val inserted = ids.count { it != -1L }
         _pendingOlder.value = _pendingOlder.value.filterNot { it.selected }
         return when (val outcome = syncUnsynced()) {
