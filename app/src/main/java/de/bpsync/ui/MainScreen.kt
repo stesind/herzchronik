@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +107,7 @@ import java.util.Locale
 
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
+private const val PREF_HIDE_DISCLAIMER = "hide_medical_disclaimer"
 
 private val dayHeaderFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val timeOnlyFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -158,6 +161,12 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     var showManualDialog by remember { mutableStateOf(false) }
     var showPdfDialog by remember { mutableStateOf(false) }
     var showRemindersDialog by remember { mutableStateOf(false) }
+    var showDisclaimer by rememberSaveable {
+        mutableStateOf(
+            !context.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
+                .getBoolean(PREF_HIDE_DISCLAIMER, false),
+        )
+    }
     var pendingPdfDays by remember { mutableStateOf<Long?>(null) }
     var editPending by remember { mutableStateOf<PendingItem?>(null) }
     var editMeasurementId by remember { mutableStateOf<Long?>(null) }
@@ -951,6 +960,62 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     }
 
     // ---------- Dialoge ----------
+    if (showDisclaimer) {
+        var dontShowAgain by rememberSaveable { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            title = { Text(stringResource(R.string.dialog_disclaimer_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.dialog_disclaimer_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { dontShowAgain = !dontShowAgain },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = dontShowAgain,
+                            onCheckedChange = { dontShowAgain = it },
+                        )
+                        Text(
+                            text = stringResource(R.string.dialog_disclaimer_dont_show),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (dontShowAgain) {
+                            context.getSharedPreferences("bpsync", Context.MODE_PRIVATE)
+                                .edit()
+                                .putBoolean(PREF_HIDE_DISCLAIMER, true)
+                                .apply()
+                        }
+                        showDisclaimer = false
+                    },
+                ) {
+                    Text(stringResource(R.string.dialog_disclaimer_confirm))
+                }
+            },
+        )
+    }
+
     pendingNew?.let { d ->
         AlertDialog(
             onDismissRequest = { },
