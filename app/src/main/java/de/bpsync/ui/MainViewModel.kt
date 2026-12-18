@@ -12,6 +12,7 @@ import de.bpsync.BpApp
 import de.bpsync.data.CsvExporter
 import de.bpsync.data.Gender
 import de.bpsync.data.Measurement
+import de.bpsync.data.PdfReportExporter
 import de.bpsync.data.UserProfile
 import de.bpsync.data.roundWeightTenths
 import de.bpsync.data.stepWeightTenths
@@ -344,6 +345,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _message.value = "CSV exportiert"
             } catch (e: Exception) {
                 _message.value = "Export fehlgeschlagen: ${e.message}"
+            }
+        }
+    }
+
+    // ---------- Arztbericht (PDF) ----------
+
+    fun exportPdfReport(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val items = dao.getAll()
+                if (items.isEmpty()) {
+                    _message.value = "Keine Messungen für den Arztbericht vorhanden"
+                    return@launch
+                }
+                val profile = bpApp.userProfile.profile.value
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        PdfReportExporter.write(items, profile, out)
+                    } ?: error("Datei konnte nicht geöffnet werden")
+                }
+                _message.value = "Arztbericht (PDF) gespeichert"
+            } catch (e: Exception) {
+                _message.value = "PDF-Export fehlgeschlagen: ${e.message}"
             }
         }
     }

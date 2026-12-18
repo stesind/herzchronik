@@ -198,6 +198,10 @@ fun MainScreen(vm: MainViewModel) {
         ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri -> uri?.let { vm.exportCsv(it) } }
 
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri -> uri?.let { vm.exportPdfReport(it) } }
+
     fun requestNotificationsFromButton() {
         val needsRuntimeGrant = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
@@ -292,6 +296,17 @@ fun MainScreen(vm: MainViewModel) {
                                         onClick = {
                                             showMenu = false
                                             screen = AppScreen.CHART
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Arztbericht (PDF)") },
+                                        onClick = {
+                                            showMenu = false
+                                            if (measurements.isEmpty()) {
+                                                vm.showMessage("Keine Messungen für den Arztbericht vorhanden")
+                                            } else {
+                                                pdfLauncher.launch("blutdruck_arztbericht_${LocalDate.now()}.pdf")
+                                            }
                                         },
                                     )
                                     DropdownMenuItem(
