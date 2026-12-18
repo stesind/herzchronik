@@ -540,44 +540,13 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_reminders_title),
                     icon = Icons.Default.DateRange,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Switch(
-                            checked = reminders.morningEnabled,
-                            onCheckedChange = { on -> onRemindersChange(reminders.copy(morningEnabled = on)) },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_reminders_morning), modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = { editingMorningReminder = true }) {
-                            Text(String.format(locale, "%02d:%02d", reminders.morningHour, reminders.morningMinute))
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Switch(
-                            checked = reminders.eveningEnabled,
-                            onCheckedChange = { on -> onRemindersChange(reminders.copy(eveningEnabled = on)) },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_reminders_evening), modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = { editingMorningReminder = false }) {
-                            Text(String.format(locale, "%02d:%02d", reminders.eveningHour, reminders.eveningMinute))
-                        }
-                    }
-                    if ((reminders.morningEnabled || reminders.eveningEnabled) && !notificationsEnabled) {
-                        Text(
-                            stringResource(R.string.settings_reminders_notif_disabled),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        OutlinedButton(onClick = onRequestNotifications) {
-                            Text(stringResource(R.string.main_allow_notifications))
-                        }
-                    }
+                    ReminderControls(
+                        reminders = reminders,
+                        notificationsEnabled = notificationsEnabled,
+                        onRemindersChange = onRemindersChange,
+                        onEditTime = { isMorning -> editingMorningReminder = isMorning },
+                        onRequestNotifications = onRequestNotifications,
+                    )
                 }
             }
 
@@ -627,36 +596,152 @@ fun SettingsScreen(
     }
 
     editingMorningReminder?.let { isMorning ->
-        val state = rememberTimePickerState(
-            initialHour = if (isMorning) reminders.morningHour else reminders.eveningHour,
-            initialMinute = if (isMorning) reminders.morningMinute else reminders.eveningMinute,
-            is24Hour = true,
+        ReminderTimePickerDialog(
+            isMorning = isMorning,
+            reminders = reminders,
+            onConfirm = { updated ->
+                onRemindersChange(updated)
+                editingMorningReminder = null
+            },
+            onDismiss = { editingMorningReminder = null },
         )
-        AlertDialog(
-            onDismissRequest = { editingMorningReminder = null },
-            title = {
-                Text(
-                    stringResource(
-                        if (isMorning) R.string.settings_reminders_morning_dialog
-                        else R.string.settings_reminders_evening_dialog,
-                    ),
+    }
+}
+
+@Composable
+internal fun ReminderControls(
+    reminders: ReminderSettings,
+    notificationsEnabled: Boolean,
+    onRemindersChange: (ReminderSettings) -> Unit,
+    onEditTime: (isMorning: Boolean) -> Unit,
+    onRequestNotifications: () -> Unit,
+) {
+    val locale = AppLocale.activeLocale(LocalContext.current)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(
+            checked = reminders.morningEnabled,
+            onCheckedChange = { on -> onRemindersChange(reminders.copy(morningEnabled = on)) },
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.settings_reminders_morning), modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { onEditTime(true) }) {
+            Text(String.format(locale, "%02d:%02d", reminders.morningHour, reminders.morningMinute))
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(
+            checked = reminders.eveningEnabled,
+            onCheckedChange = { on -> onRemindersChange(reminders.copy(eveningEnabled = on)) },
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.settings_reminders_evening), modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { onEditTime(false) }) {
+            Text(String.format(locale, "%02d:%02d", reminders.eveningHour, reminders.eveningMinute))
+        }
+    }
+    if ((reminders.morningEnabled || reminders.eveningEnabled) && !notificationsEnabled) {
+        Text(
+            stringResource(R.string.settings_reminders_notif_disabled),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        OutlinedButton(onClick = onRequestNotifications) {
+            Text(stringResource(R.string.main_allow_notifications))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReminderTimePickerDialog(
+    isMorning: Boolean,
+    reminders: ReminderSettings,
+    onConfirm: (ReminderSettings) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val state = rememberTimePickerState(
+        initialHour = if (isMorning) reminders.morningHour else reminders.eveningHour,
+        initialMinute = if (isMorning) reminders.morningMinute else reminders.eveningMinute,
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (isMorning) R.string.settings_reminders_morning_dialog
+                    else R.string.settings_reminders_evening_dialog,
+                ),
+            )
+        },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = {
+                val updated = if (isMorning) {
+                    reminders.copy(morningHour = state.hour, morningMinute = state.minute)
+                } else {
+                    reminders.copy(eveningHour = state.hour, eveningMinute = state.minute)
+                }
+                onConfirm(updated)
+            }) { Text(stringResource(R.string.common_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
+@Composable
+internal fun RemindersDialog(
+    reminders: ReminderSettings,
+    notificationsEnabled: Boolean,
+    onRemindersChange: (ReminderSettings) -> Unit,
+    onRequestNotifications: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var editingMorningReminder by remember { mutableStateOf<Boolean?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
+        title = { Text(stringResource(R.string.settings_reminders_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ReminderControls(
+                    reminders = reminders,
+                    notificationsEnabled = notificationsEnabled,
+                    onRemindersChange = onRemindersChange,
+                    onEditTime = { isMorning -> editingMorningReminder = isMorning },
+                    onRequestNotifications = onRequestNotifications,
                 )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
+    )
+
+    editingMorningReminder?.let { isMorning ->
+        ReminderTimePickerDialog(
+            isMorning = isMorning,
+            reminders = reminders,
+            onConfirm = { updated ->
+                onRemindersChange(updated)
+                editingMorningReminder = null
             },
-            text = { TimePicker(state = state) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val updated = if (isMorning) {
-                        reminders.copy(morningHour = state.hour, morningMinute = state.minute)
-                    } else {
-                        reminders.copy(eveningHour = state.hour, eveningMinute = state.minute)
-                    }
-                    onRemindersChange(updated)
-                    editingMorningReminder = null
-                }) { Text(stringResource(R.string.common_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingMorningReminder = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
+            onDismiss = { editingMorningReminder = null },
         )
     }
 }

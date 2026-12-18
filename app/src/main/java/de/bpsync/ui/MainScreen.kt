@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -93,6 +94,7 @@ import de.bpsync.data.BpCategory
 import de.bpsync.data.Measurement
 import de.bpsync.sync.Notifications
 import de.bpsync.sync.PendingItem
+import de.bpsync.sync.ReminderSettings
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -153,6 +155,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
     var showScan by remember { mutableStateOf(false) }
     var showManualDialog by remember { mutableStateOf(false) }
     var showPdfDialog by remember { mutableStateOf(false) }
+    var showRemindersDialog by remember { mutableStateOf(false) }
     var pendingPdfDays by remember { mutableStateOf<Long?>(null) }
     var editPending by remember { mutableStateOf<PendingItem?>(null) }
     var editMeasurementId by remember { mutableStateOf<Long?>(null) }
@@ -263,6 +266,13 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
         )
     }
 
+    fun updateRemindersWithPermission(updated: ReminderSettings) {
+        val enabling = (updated.morningEnabled && !reminders.morningEnabled) ||
+            (updated.eveningEnabled && !reminders.eveningEnabled)
+        if (enabling) withNotifications { vm.updateReminders(updated) }
+        else vm.updateReminders(updated)
+    }
+
     BackHandler(enabled = screen != AppScreen.MAIN) {
         screen = AppScreen.MAIN
     }
@@ -333,12 +343,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                 onWritePulseChange = { vm.setWritePulse(it) },
                 onWriteWeightChange = { vm.setWriteWeight(it) },
                 onSyncNow = { vm.syncNow() },
-                onRemindersChange = { updated ->
-                    val enabling = (updated.morningEnabled && !reminders.morningEnabled) ||
-                        (updated.eveningEnabled && !reminders.eveningEnabled)
-                    if (enabling) withNotifications { vm.updateReminders(updated) }
-                    else vm.updateReminders(updated)
-                },
+                onRemindersChange = ::updateRemindersWithPermission,
             )
         }
         AppScreen.MAIN -> {
@@ -348,6 +353,7 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
             val grouped = remember(measurements) {
                 measurements.groupBy { m -> Instant.ofEpochMilli(m.measuredAt).atZone(zone).toLocalDate() }
             }
+            val hasActiveReminder = reminders.morningEnabled || reminders.eveningEnabled
 
             Scaffold(
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -361,6 +367,28 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
                         },
                         scrollBehavior = scrollBehavior,
                         actions = {
+                            IconButton(onClick = { showRemindersDialog = true }) {
+                                Box {
+                                    Icon(
+                                        imageVector = Icons.Default.Notifications,
+                                        contentDescription = stringResource(R.string.settings_reminders_title),
+                                        tint = if (hasActiveReminder) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                    if (hasActiveReminder) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary),
+                                        )
+                                    }
+                                }
+                            }
                             IconButton(onClick = { screen = AppScreen.CHART }) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_chart),
@@ -914,6 +942,16 @@ fun MainScreen(vm: MainViewModel, openSettingsNonce: Int = 0) {
             dismissButton = {
                 TextButton(onClick = { vm.answerNewDevice(false) }) { Text(stringResource(R.string.common_ignore)) }
             },
+        )
+    }
+
+    if (showRemindersDialog) {
+        RemindersDialog(
+            reminders = reminders,
+            notificationsEnabled = notificationsEnabled,
+            onRemindersChange = ::updateRemindersWithPermission,
+            onRequestNotifications = { requestNotificationsFromButton() },
+            onDismiss = { showRemindersDialog = false },
         )
     }
 
