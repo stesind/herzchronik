@@ -24,7 +24,7 @@ class WeightAndCsvTest {
     }
 
     @Test
-    fun csvExportsWeightColumn() {
+    fun csvExportsWeightAndMedicationColumns() {
         val m = Measurement(
             id = 1,
             systolic = 122,
@@ -33,9 +33,11 @@ class WeightAndCsvTest {
             measuredAt = 1_700_000_000_000L,
             source = "aktuell",
             weightKg = 80.3f,
+            medication = "Ramipril 5 mg",
+            medicationTaken = true,
         )
         val csv = CsvExporter.toCsv(listOf(m), ZoneOffset.UTC)
-        assertTrue(csv.contains(";gewicht_kg;"))
-        assertTrue(csv.contains(";80,3;"))
+        assertTrue(csv.contains(";gewicht_kg;medikation;medikament_eingenommen;"))
+        assertTrue(csv.contains(";80,3;Ramipril 5 mg;ja;"))
     }
 }

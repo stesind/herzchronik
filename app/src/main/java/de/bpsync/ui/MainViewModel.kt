@@ -78,6 +78,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setBirthDate(date: LocalDate?) = bpApp.userProfile.setBirthDate(date)
     fun setGender(gender: Gender) = bpApp.userProfile.setGender(gender)
     fun setWeightKg(weightKg: Float?) = bpApp.userProfile.setWeightKg(weightKg)
+    fun setMedication(medication: String) = bpApp.userProfile.setMedication(medication)
 
     // ---------- Geräte ----------
 
@@ -225,6 +226,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (rounded != null) {
                 bpApp.userProfile.setWeightKg(rounded)
             }
+        }
+    }
+
+    /** Speichert für eine Messung, ob das Medikament eingenommen wurde (Medikation selbst bleibt nur in den Einstellungen änderbar). */
+    fun setMeasurementMedicationTaken(m: Measurement, taken: Boolean) {
+        viewModelScope.launch {
+            val med = m.medication ?: bpApp.userProfile.profile.value.medication.trim().takeIf { it.isNotEmpty() }
+            dao.update(
+                m.copy(
+                    medication = med,
+                    medicationTaken = taken,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
         }
     }
 

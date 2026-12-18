@@ -34,4 +34,6 @@ data class Measurement(
     val syncedToHc: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis(),
     val weightKg: Float? = null,
+    val medication: String? = null,
+    val medicationTaken: Boolean = false,
 )

@@ -20,7 +20,8 @@ object CsvExporter {
     val header = listOf(
         "id", "datum", "uhrzeit", "zeitstempel_iso",
         "systolisch_mmHg", "diastolisch_mmHg", "puls_bpm", "mittlerer_druck_mmHg",
-        "gewicht_kg", "quelle", "geraetezeit", "unregelmaessiger_puls", "health_connect",
+        "gewicht_kg", "medikation", "medikament_eingenommen",
+        "quelle", "geraetezeit", "unregelmaessiger_puls", "health_connect",
     )
 
     fun toCsv(list: List<Measurement>, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -41,6 +42,8 @@ object CsvExporter {
                 m.pulse?.toString().orEmpty(),
                 m.meanArterial?.toString().orEmpty(),
                 m.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty(),
+                m.medication.orEmpty(),
+                if (m.medication != null) (if (m.medicationTaken) "ja" else "nein") else "",
                 m.source,
                 deviceTime.orEmpty(),
                 if (m.irregularPulse) "ja" else "nein",
