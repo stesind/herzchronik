@@ -122,10 +122,18 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
+    <string name="settings_appearance_title">Appearance</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_system">System</string>
     <string name="settings_language_de">Deutsch</string>
     <string name="settings_language_en">English</string>
+    <string name="settings_theme_title">Color theme</string>
+    <string name="settings_theme_blue_teal">Blue / Teal</string>
+    <string name="settings_theme_dynamic">System colors (Dynamic)</string>
+    <string name="settings_theme_dynamic_hint">Requires Android 12 or higher</string>
+    <string name="main_day_today">Today</string>
+    <string name="main_day_yesterday">Yesterday</string>
+    <string name="main_no_measurements_yet">No measurements saved yet. Take a reading on your monitor or tap + to add one manually.</string>
 
     <string name="settings_profile_title">Personal data</string>
     <string name="settings_profile_name_label">Name (optional, for doctor report)</string>

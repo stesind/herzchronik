@@ -122,10 +122,18 @@
 
     <!-- Settings -->
     <string name="settings_title">Einstellungen</string>
+    <string name="settings_appearance_title">Darstellung</string>
     <string name="settings_language_title">Sprache</string>
     <string name="settings_language_system">System</string>
     <string name="settings_language_de">Deutsch</string>
     <string name="settings_language_en">English</string>
+    <string name="settings_theme_title">Farbschema</string>
+    <string name="settings_theme_blue_teal">Blau / Teal</string>
+    <string name="settings_theme_dynamic">Systemfarben (Dynamic)</string>
+    <string name="settings_theme_dynamic_hint">Erfordert Android 12 oder neuer</string>
+    <string name="main_day_today">Heute</string>
+    <string name="main_day_yesterday">Gestern</string>
+    <string name="main_no_measurements_yet">Noch keine Messungen gespeichert. Führe eine Messung am Gerät durch oder tippe auf +, um manuell eine einzutragen.</string>
 
     <string name="settings_profile_title">Persönliche Daten</string>
     <string name="settings_profile_name_label">Name (optional, für Arztbericht)</string>
