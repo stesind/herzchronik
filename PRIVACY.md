@@ -21,7 +21,7 @@ All data you record or configure is stored exclusively on your Android device (i
 - **Optional personal profile**: name, date of birth, gender, default weight, and medication (used locally for ESC/ESH classification and optional PDF doctor reports).
 - **Device & app settings**: Bluetooth addresses and names of confirmed blood pressure monitors, background sync preferences, measurement reminder times, language, and theme choice.
 
-Note: Android’s standard system backup (`android:allowBackup="true"`) may include app data in your personal Android backup depending on your device settings.
+**Android System Backup (`android:allowBackup="true"`):** The app supports standard Android Auto Backup so your measurements and settings can be restored when switching devices or reinstalling the app. Whether and where backups are stored (e.g., encrypted in your personal Google account) is controlled solely by your Android system settings (*Settings → System/Google → Backup*). The developer never has access to these backups, and you can disable Android Backup at any time in your device settings.
 
 ## 3. Android Health Connect (Optional)
 

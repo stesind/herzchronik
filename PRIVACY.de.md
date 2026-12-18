@@ -21,7 +21,7 @@ Alle erfassten Werte und Einstellungen werden ausschließlich lokal auf Ihrem An
 - **Optionale persönliche Angaben**: Name, Geburtsdatum, Geschlecht, Standardgewicht und Medikation (ausschließlich lokal genutzt für die ESC/ESH-Einordnung und optionale PDF-Arztberichte).
 - **Geräte- & App-Einstellungen**: Bluetooth-Adressen und -Namen bestätigter Messgeräte, Hintergrunddienst-Einstellungen, Erinnerungszeiten, Sprache und Farbschema.
 
-Hinweis: Abhängig von Ihren Android-Systemeinstellungen kann die reguläre Android-Datensicherung (`android:allowBackup="true"`) App-Daten in Ihr persönliches Geräte-Backup einbeziehen.
+**Android-Datensicherung (`android:allowBackup="true"`):** Die App unterstützt das reguläre Android-Systembackup, damit Ihre Messwerte und Einstellungen bei einem Gerätewechsel oder einer Neuinstallation wiederhergestellt werden können. Ob und wohin (z. B. verschlüsselt in Ihr persönliches Google-Konto) gesichert wird, steuern allein Sie über die Android-Systemeinstellungen (*Einstellungen → System/Google → Sicherung*). Der Entwickler hat zu keinem Zeitpunkt Zugriff auf diese Sicherungen. Sie können die Android-Datensicherung jederzeit in Ihren Systemeinstellungen deaktivieren.
 
 ## 3. Android Health Connect (optional)
 
