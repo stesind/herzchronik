@@ -1,10 +1,10 @@
-# Legal Notice – BP Sync
+# Legal Notice – CorDiary
 
 **English** | [Deutsch](IMPRINT.de.md)
 
 ## Project Information
 
-**BP Sync** is a private, free, and ad-free open-source project.
+**CorDiary** is a private, free, and ad-free open-source project.
 
 - **Responsible:** Steffen Sindzinski
 <!-- Optional: Add a postal / c/o address here later if required, e.g.:
@@ -20,4 +20,4 @@ The source code of this app is licensed under the **GNU General Public License v
 
 ## Liability & Medical Disclaimer
 
-This software is provided as an open-source project without warranty (see [LICENSE](LICENSE) for details). BP Sync does not constitute medical advice, diagnosis, or treatment of any kind; if you have health questions, uncertainties, or symptoms, please always consult a doctor.
+This software is provided as an open-source project without warranty (see [LICENSE](LICENSE) for details). CorDiary does not constitute medical advice, diagnosis, or treatment of any kind; if you have health questions, uncertainties, or symptoms, please always consult a doctor.

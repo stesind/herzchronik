@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BP Sync</string>
+    <string name="app_name">CorDiary</string>
 
     <!-- Common -->
     <string name="common_back">Back</string>
@@ -41,7 +41,7 @@
     <string name="doc_privacy_title">Privacy Policy</string>
     <string name="doc_imprint_title">Legal Notice</string>
     <string name="doc_license_title">License &amp; Notices</string>
-    <string name="doc_license_tab_app">BP Sync (GPL-3.0)</string>
+    <string name="doc_license_tab_app">CorDiary (GPL-3.0)</string>
     <string name="doc_license_tab_third_party">Third-Party (Apache 2.0)</string>
     <string name="doc_license_header">GNU General Public License v3.0 or later</string>
     <string name="doc_license_copyright">Copyright © 2026 Steffen Sindzinski</string>
@@ -272,14 +272,14 @@
 
     <!-- Notifications -->
     <string name="notif_ch_service_name">Background service</string>
-    <string name="notif_ch_service_desc">Persistent notification while BP Sync waits for your monitor in the background</string>
+    <string name="notif_ch_service_desc">Persistent notification while CorDiary waits for your monitor in the background</string>
     <string name="notif_ch_new_device_name">New devices</string>
     <string name="notif_ch_new_device_desc">Prompt asking whether to add a newly discovered blood pressure monitor</string>
     <string name="notif_ch_result_name">Measurements</string>
     <string name="notif_ch_result_desc">Result of automatic synchronization</string>
     <string name="notif_ch_reminder_name">Measurement reminders</string>
     <string name="notif_ch_reminder_desc">Daily reminder to measure your blood pressure</string>
-    <string name="notif_service_title">BP Sync is waiting for your monitor</string>
+    <string name="notif_service_title">CorDiary is waiting for your monitor</string>
     <string name="notif_new_device_title">New blood pressure monitor found</string>
     <string name="notif_new_device_text">Add %1$s as a known device and sync?</string>
     <string name="notif_reminder_morning_title">Morning measurement</string>
@@ -388,6 +388,6 @@
     <string name="pdf_col_weight">Weight</string>
     <string name="pdf_col_category">Range</string>
     <string name="pdf_col_med_note">Medication / Note</string>
-    <string name="pdf_footer">BP Sync · ESC/ESH classification · * = irregular pulse · ✓/✗ = medication taken</string>
+    <string name="pdf_footer">CorDiary · ESC/ESH classification · * = irregular pulse · ✓/✗ = medication taken</string>
     <string name="pdf_page_number">Page %1$d / %2$d</string>
 </resources>

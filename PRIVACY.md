@@ -1,4 +1,4 @@
-# Privacy Policy – BP Sync
+# Privacy Policy – CorDiary
 
 **English** | [Deutsch](PRIVACY.de.md)
 
@@ -6,7 +6,7 @@ Last updated: December 2026
 
 ## 1. Overview
 
-**BP Sync** is a privacy-first, open-source Android application for recording and managing blood pressure measurements. The app is designed so that **no personal or health data is ever transmitted to the developer or any third-party servers**.
+**CorDiary** is a privacy-first, open-source Android application for recording and managing blood pressure measurements. The app is designed so that **no personal or health data is ever transmitted to the developer or any third-party servers**.
 
 - No user account or registration
 - No cloud backend operated by the developer
@@ -15,7 +15,7 @@ Last updated: December 2026
 
 ## 2. Locally Stored Data
 
-All data you record or configure is stored exclusively on your Android device (in a local SQLite/Room database `bpsync.db` and Android `SharedPreferences`):
+All data you record or configure is stored exclusively on your Android device (in a local SQLite/Room database `cordiary.db` and Android `SharedPreferences`):
 
 - **Measurements**: systolic/diastolic blood pressure, pulse, irregular pulse indicator, measurement timestamp, optional weight, medication name & intake flag, optional notes, and source device identifier.
 - **Optional personal profile**: name, date of birth, gender, default weight, and medication (used locally for ESC/ESH classification and optional PDF doctor reports).
@@ -31,15 +31,15 @@ Synchronization with **Android Health Connect** is completely optional and contr
   - `WRITE_BLOOD_PRESSURE` – writes systolic and diastolic blood pressure readings
   - `WRITE_HEART_RATE` – writes pulse (heart rate) readings
   - `WRITE_WEIGHT` – writes weight entries
-- BP Sync only writes the data types you explicitly enable. It does **not** read health data from other apps in Health Connect.
-- Updating a measurement’s time or weight updates the corresponding Health Connect record; deleting a measurement in BP Sync also removes that record from Health Connect.
-- You can disable synchronization in BP Sync or revoke permissions at any time in Android’s Health Connect settings.
+- CorDiary only writes the data types you explicitly enable. It does **not** read health data from other apps in Health Connect.
+- Updating a measurement’s time or weight updates the corresponding Health Connect record; deleting a measurement in CorDiary also removes that record from Health Connect.
+- You can disable synchronization in CorDiary or revoke permissions at any time in Android’s Health Connect settings.
 
 ## 4. Device Permissions
 
-BP Sync only requests Android permissions required for its features:
+CorDiary only requests Android permissions required for its features:
 
-- **Bluetooth (`BLUETOOTH_SCAN` with `neverForLocation`, `BLUETOOTH_CONNECT`)**: discovers and receives readings from your confirmed Bluetooth LE blood pressure monitor. On Android 9–11, Android technically requires `ACCESS_FINE_LOCATION` to scan for Bluetooth LE devices; BP Sync **never** accesses, collects, or stores your geographic location.
+- **Bluetooth (`BLUETOOTH_SCAN` with `neverForLocation`, `BLUETOOTH_CONNECT`)**: discovers and receives readings from your confirmed Bluetooth LE blood pressure monitor. On Android 9–11, Android technically requires `ACCESS_FINE_LOCATION` to scan for Bluetooth LE devices; CorDiary **never** accesses, collects, or stores your geographic location.
 - **Foreground service & boot (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`)**: used only if you enable automatic background synchronization or daily measurement reminders.
 - **Notifications (`POST_NOTIFICATIONS`)**: used solely to show background service status, confirmation prompts for newly discovered monitors, sync alerts, and your configured measurement reminders.
 
@@ -49,8 +49,8 @@ PDF doctor reports and CSV files are generated locally on your device and are on
 
 ## 6. Data Deletion
 
-You can delete individual measurements at any time inside the app. Clearing the app’s storage in Android settings or uninstalling BP Sync permanently deletes all locally stored app data.
+You can delete individual measurements at any time inside the app. Clearing the app’s storage in Android settings or uninstalling CorDiary permanently deletes all locally stored app data.
 
 ## 7. Contact
 
-BP Sync is developed and maintained as an open-source project by Steffen Sindzinski. If you have questions about privacy or this application, please contact **bpsync.app@gmail.com** or reach out via the project’s source repository.
+CorDiary is developed and maintained as an open-source project by Steffen Sindzinski. If you have questions about privacy or this application, please contact **bpsync.app@gmail.com** or reach out via the project’s source repository.
