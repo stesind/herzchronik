@@ -17,6 +17,26 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
+data class BpAverage(
+    val count: Int,
+    val avgSys: Int,
+    val avgDia: Int,
+    val avgPulse: Int?,
+) {
+    companion object {
+        fun of(items: List<Measurement>): BpAverage? {
+            if (items.isEmpty()) return null
+            val pulses = items.mapNotNull { it.pulse }
+            return BpAverage(
+                count = items.size,
+                avgSys = items.map { it.systolic }.average().roundToInt(),
+                avgDia = items.map { it.diastolic }.average().roundToInt(),
+                avgPulse = if (pulses.isNotEmpty()) pulses.average().roundToInt() else null,
+            )
+        }
+    }
+}
+
 data class ReportStats(
     val count: Int,
     val avgSys: Int,
@@ -29,6 +49,9 @@ data class ReportStats(
     val minPulse: Int?,
     val maxPulse: Int?,
     val avgWeight: Float?,
+    val morning: BpAverage?,
+    val evening: BpAverage?,
+    val last7Days: BpAverage?,
     val irregularPulseCount: Int,
     val medicationRecordedCount: Int,
     val medicationTakenCount: Int,
@@ -38,15 +61,24 @@ data class ReportStats(
         fun compute(
             list: List<Measurement>,
             profile: UserProfile,
-            today: LocalDate = LocalDate.now(),
+            zone: ZoneId = ZoneId.systemDefault(),
+            today: LocalDate = LocalDate.now(zone),
+            nowMillis: Long = System.currentTimeMillis(),
         ): ReportStats? {
             if (list.isEmpty()) return null
             val pulses = list.mapNotNull { it.pulse }
             val weights = list.mapNotNull { it.weightKg }
             val counts = linkedMapOf<BpCategory, Int>()
+            val morningItems = mutableListOf<Measurement>()
+            val eveningItems = mutableListOf<Measurement>()
+            val cutoff7d = nowMillis - 7 * 86_400_000L
+            val last7Items = mutableListOf<Measurement>()
             for (m in list) {
                 val cat = BloodPressureClassifier.assess(m.systolic, m.diastolic, profile, today).category
                 counts[cat] = (counts[cat] ?: 0) + 1
+                val hour = Instant.ofEpochMilli(m.measuredAt).atZone(zone).hour
+                if (hour < 12) morningItems += m else eveningItems += m
+                if (m.measuredAt >= cutoff7d) last7Items += m
             }
             return ReportStats(
                 count = list.size,
@@ -60,6 +92,9 @@ data class ReportStats(
                 minPulse = pulses.minOrNull(),
                 maxPulse = pulses.maxOrNull(),
                 avgWeight = if (weights.isNotEmpty()) roundWeightTenths(weights.average().toFloat()) else null,
+                morning = BpAverage.of(morningItems),
+                evening = BpAverage.of(eveningItems),
+                last7Days = BpAverage.of(last7Items),
                 irregularPulseCount = list.count { it.irregularPulse },
                 medicationRecordedCount = list.count { it.medication != null },
                 medicationTakenCount = list.count { it.medicationTaken },
@@ -101,7 +136,7 @@ object PdfReportExporter {
         zone: ZoneId = ZoneId.systemDefault(),
     ) {
         val sorted = measurements.sortedBy { it.measuredAt }
-        val stats = ReportStats.compute(sorted, profile) ?: return
+        val stats = ReportStats.compute(sorted, profile, zone) ?: return
         val avgAssessment = BloodPressureClassifier.assess(stats.avgSys, stats.avgDia, profile)
 
         val doc = PdfDocument()
@@ -220,6 +255,7 @@ object PdfReportExporter {
 
     private fun drawProfileBox(canvas: Canvas, profile: UserProfile, startY: Float): Float {
         val age = profile.ageYears()
+        val nameStr = profile.name.trim()
         val birthStr = profile.birthDate?.let { d ->
             d.format(dateFmt) + if (age != null) " ($age J.)" else ""
         } ?: "–"
@@ -233,7 +269,8 @@ object PdfReportExporter {
         val body = paint(9f, color = Color.rgb(40, 40, 40))
         val muted = paint(8.2f, color = Color.rgb(85, 92, 102))
 
-        canvas.drawText("Patientendaten", MARGIN + 10f, startY + 14f, head)
+        val titleLine = if (nameStr.isNotEmpty()) "Patientendaten – $nameStr" else "Patientendaten"
+        canvas.drawText(ellipsize(titleLine, head, CONTENT_W - 20f), MARGIN + 10f, startY + 14f, head)
         canvas.drawText(
             "Geburtsdatum: $birthStr   ·   Geschlecht: $genderStr   ·   Gewicht: $weightStr",
             MARGIN + 10f,
@@ -255,7 +292,7 @@ object PdfReportExporter {
         avgAssessment: BpAssessment,
         startY: Float,
     ): Float {
-        val boxH = 74f
+        val boxH = 88f
         drawBox(canvas, startY, boxH)
         val head = paint(9.5f, bold = true, color = Color.rgb(30, 45, 70))
         val valPaint = paint(10f, bold = true, color = Color.rgb(25, 25, 25))
@@ -266,14 +303,26 @@ object PdfReportExporter {
         canvas.drawText(
             "Ø Blutdruck: ${stats.avgSys}/${stats.avgDia} mmHg",
             MARGIN + 10f,
-            startY + 30f,
+            startY + 29f,
             valPaint,
         )
         canvas.drawText(
             "(${avgAssessment.category.label})",
             MARGIN + 162f,
-            startY + 30f,
+            startY + 29f,
             catPaint,
+        )
+
+        val timeSplit = buildList {
+            stats.morning?.let { add("Morgens: ${it.avgSys}/${it.avgDia} (${it.count}×)") }
+            stats.evening?.let { add("Abends: ${it.avgSys}/${it.avgDia} (${it.count}×)") }
+            stats.last7Days?.let { add("7-Tage-Ø: ${it.avgSys}/${it.avgDia}") }
+        }.joinToString("   ·   ")
+        canvas.drawText(
+            ellipsize(timeSplit.ifEmpty { "–" }, body, CONTENT_W - 20f),
+            MARGIN + 10f,
+            startY + 44f,
+            body,
         )
 
         val pulsePart = stats.avgPulse?.let { "Ø Puls: $it bpm (${stats.minPulse}–${stats.maxPulse})" } ?: "Puls: –"
@@ -281,9 +330,9 @@ object PdfReportExporter {
             "   ·   Ø Gewicht: ${String.format(Locale.GERMANY, "%.1f kg", it)}"
         } ?: ""
         canvas.drawText(
-            "Sys: ${stats.minSys}–${stats.maxSys} · Dia: ${stats.minDia}–${stats.maxDia} mmHg   ·   $pulsePart$weightPart",
+            ellipsize("Sys: ${stats.minSys}–${stats.maxSys} · Dia: ${stats.minDia}–${stats.maxDia} mmHg   ·   $pulsePart$weightPart", body, CONTENT_W - 20f),
             MARGIN + 10f,
-            startY + 46f,
+            startY + 59f,
             body,
         )
 
@@ -299,8 +348,8 @@ object PdfReportExporter {
                 add("Unregelm. Puls: ${stats.irregularPulseCount}")
             }
         }.joinToString(" · ")
-        val thirdLine = if (extras.isNotEmpty()) "$dist   |   $extras" else dist
-        canvas.drawText(ellipsize(thirdLine, body, CONTENT_W - 20f), MARGIN + 10f, startY + 62f, body)
+        val fourthLine = if (extras.isNotEmpty()) "$dist   |   $extras" else dist
+        canvas.drawText(ellipsize(fourthLine, body, CONTENT_W - 20f), MARGIN + 10f, startY + 74f, body)
 
         return startY + boxH + 10f
     }

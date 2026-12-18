@@ -4,11 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 class PdfReportStatsTest {
 
+    private val zone = ZoneOffset.UTC
     private val today = LocalDate.of(2026, 12, 18)
+    private val nowMillis = ZonedDateTime.of(2026, 12, 18, 21, 0, 0, 0, zone).toInstant().toEpochMilli()
     private val profile = UserProfile(
+        name = "Max Mustermann",
         birthDate = LocalDate.of(1980, 5, 10),
         gender = Gender.MALE,
         weightKg = 80.0f,
@@ -17,18 +22,20 @@ class PdfReportStatsTest {
 
     @Test
     fun emptyListReturnsNull() {
-        assertNull(ReportStats.compute(emptyList(), profile, today))
+        assertNull(ReportStats.compute(emptyList(), profile, zone, today, nowMillis))
     }
 
     @Test
-    fun computesAveragesBoundsAndCounts() {
+    fun computesAveragesBoundsMorningEveningAnd7DayStats() {
+        val morningRecent = ZonedDateTime.of(2026, 12, 18, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val eveningOld = ZonedDateTime.of(2026, 12, 1, 20, 0, 0, 0, zone).toInstant().toEpochMilli()
         val list = listOf(
             Measurement(
                 id = 1,
                 systolic = 118,
                 diastolic = 76,
                 pulse = 64,
-                measuredAt = 1_000L,
+                measuredAt = morningRecent,
                 source = "aktuell",
                 weightKg = 80.0f,
                 medication = "Ramipril 5 mg",
@@ -39,7 +46,7 @@ class PdfReportStatsTest {
                 systolic = 142,
                 diastolic = 92,
                 pulse = 76,
-                measuredAt = 2_000L,
+                measuredAt = eveningOld,
                 source = "aktuell",
                 irregularPulse = true,
                 weightKg = 80.4f,
@@ -47,7 +54,7 @@ class PdfReportStatsTest {
                 medicationTaken = false,
             ),
         )
-        val stats = ReportStats.compute(list, profile, today)!!
+        val stats = ReportStats.compute(list, profile, zone, today, nowMillis)!!
         assertEquals(2, stats.count)
         assertEquals(130, stats.avgSys)
         assertEquals(84, stats.avgDia)
@@ -64,5 +71,12 @@ class PdfReportStatsTest {
         assertEquals(1, stats.medicationTakenCount)
         assertEquals(1, stats.categoryCounts[BpCategory.OPTIMAL])
         assertEquals(1, stats.categoryCounts[BpCategory.GRADE_1])
+
+        assertEquals(118, stats.morning!!.avgSys)
+        assertEquals(1, stats.morning.count)
+        assertEquals(142, stats.evening!!.avgSys)
+        assertEquals(1, stats.evening.count)
+        assertEquals(118, stats.last7Days!!.avgSys)
+        assertEquals(1, stats.last7Days.count)
     }
 }

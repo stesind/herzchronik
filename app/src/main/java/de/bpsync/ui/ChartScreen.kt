@@ -52,6 +52,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import de.bpsync.data.BloodPressureClassifier
 import de.bpsync.data.Measurement
+import de.bpsync.data.ReportStats
 import de.bpsync.data.UserProfile
 import java.time.Instant
 import java.time.ZoneId
@@ -216,18 +217,37 @@ fun ChartScreen(
                             }
 
                             HorizontalDivider()
-                            val avgSys = filtered.map { it.systolic }.average().roundToInt()
-                            val avgDia = filtered.map { it.diastolic }.average().roundToInt()
-                            val pulses = filtered.mapNotNull { it.pulse }
-                            val avgPulse = if (pulses.isNotEmpty()) pulses.average().roundToInt() else null
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                StatBlock("Messungen", "${filtered.size}")
-                                StatBlock("Ø Blutdruck", "$avgSys/$avgDia")
-                                StatBlock("Min / Max Sys", "${filtered.minOf { it.systolic }} / ${filtered.maxOf { it.systolic }}")
-                                if (avgPulse != null) StatBlock("Ø Puls", "$avgPulse")
+                            val stats = remember(filtered, userProfile) {
+                                ReportStats.compute(filtered, userProfile)
+                            }
+                            if (stats != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    StatBlock("Messungen", "${stats.count}")
+                                    StatBlock("Ø Blutdruck", "${stats.avgSys}/${stats.avgDia}")
+                                    StatBlock("Min / Max Sys", "${stats.minSys} / ${stats.maxSys}")
+                                    stats.avgPulse?.let { StatBlock("Ø Puls", "$it") }
+                                }
+                                HorizontalDivider()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    StatBlock(
+                                        "Ø Morgens",
+                                        stats.morning?.let { "${it.avgSys}/${it.avgDia} (${it.count}×)" } ?: "–",
+                                    )
+                                    StatBlock(
+                                        "Ø Abends",
+                                        stats.evening?.let { "${it.avgSys}/${it.avgDia} (${it.count}×)" } ?: "–",
+                                    )
+                                    StatBlock(
+                                        "7-Tage-Ø",
+                                        stats.last7Days?.let { "${it.avgSys}/${it.avgDia}" } ?: "–",
+                                    )
+                                }
                             }
                         }
                     }
