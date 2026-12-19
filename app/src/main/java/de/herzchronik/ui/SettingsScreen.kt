@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
@@ -76,16 +77,19 @@ import de.herzchronik.ble.BleUiState
 import de.herzchronik.ble.FoundDevice
 import de.herzchronik.data.AppLanguage
 import de.herzchronik.data.AppLocale
+import de.herzchronik.data.AutoBackupState
 import de.herzchronik.data.BloodPressureClassifier
 import de.herzchronik.data.Gender
 import de.herzchronik.data.UserProfile
 import de.herzchronik.sync.ReminderSettings
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private val birthDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val backupTimeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -105,6 +109,7 @@ fun SettingsScreen(
     writePulse: Boolean,
     writeWeight: Boolean,
     reminders: ReminderSettings,
+    autoBackup: AutoBackupState,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
@@ -128,7 +133,15 @@ fun SettingsScreen(
     onWritePulseChange: (Boolean) -> Unit,
     onWriteWeightChange: (Boolean) -> Unit,
     onSyncNow: () -> Unit,
+    onImportFromHc: () -> Unit,
     onRemindersChange: (ReminderSettings) -> Unit,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
+    onChooseAutoBackupFolder: () -> Unit,
+    onAutoBackupEnabledChange: (Boolean) -> Unit,
+    onClearAutoBackupFolder: () -> Unit,
+    onAutoBackupPasswordChange: (String?) -> Unit,
+    onRunAutoBackupNow: () -> Unit,
 ) {
     val context = LocalContext.current
     val locale = AppLocale.activeLocale(context)
@@ -136,6 +149,7 @@ fun SettingsScreen(
     var showInfo by remember { mutableStateOf(false) }
     var showBirthDatePicker by remember { mutableStateOf(false) }
     var editingMorningReminder by remember { mutableStateOf<Boolean?>(null) }
+    var showAutoBackupPwDialog by remember { mutableStateOf(false) }
     var weightText by remember(userProfile.weightKg, locale) {
         mutableStateOf(
             userProfile.weightKg?.let { w ->
@@ -529,6 +543,131 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Text(
+                                stringResource(R.string.settings_hc_import_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedButton(onClick = onImportFromHc) {
+                                Text(stringResource(R.string.settings_hc_import_btn))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- Backup & Wiederherstellung ----------
+            item {
+                SettingsSectionCard(
+                    title = stringResource(R.string.settings_backup_title),
+                    icon = Icons.Default.Lock,
+                ) {
+                    Text(
+                        stringResource(R.string.settings_backup_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Button(onClick = onExportBackup) {
+                            Text(stringResource(R.string.settings_backup_export_btn))
+                        }
+                        OutlinedButton(onClick = onRestoreBackup) {
+                            Text(stringResource(R.string.settings_backup_restore_btn))
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Text(
+                        stringResource(R.string.settings_auto_backup_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        stringResource(R.string.settings_auto_backup_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (autoBackup.folderUri == null) {
+                        Text(
+                            stringResource(R.string.settings_auto_backup_no_folder),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(onClick = onChooseAutoBackupFolder) {
+                            Text(stringResource(R.string.settings_auto_backup_choose_folder))
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = autoBackup.enabled,
+                                onCheckedChange = onAutoBackupEnabledChange,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_auto_backup_enable))
+                        }
+                        Text(
+                            stringResource(
+                                R.string.settings_auto_backup_folder,
+                                autoBackup.folderLabel ?: autoBackup.folderUri,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        autoBackup.lastBackupAt?.let { ts ->
+                            val formatted = Instant.ofEpochMilli(ts)
+                                .atZone(ZoneId.systemDefault())
+                                .format(backupTimeFormat)
+                            Text(
+                                stringResource(R.string.settings_auto_backup_last, formatted),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        autoBackup.lastError?.let { err ->
+                            Text(
+                                stringResource(R.string.settings_auto_backup_error, err),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        Text(
+                            stringResource(
+                                if (autoBackup.hasPassword) R.string.settings_auto_backup_pw_set
+                                else R.string.settings_auto_backup_pw_none,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            OutlinedButton(onClick = onRunAutoBackupNow) {
+                                Text(stringResource(R.string.settings_auto_backup_now))
+                            }
+                            OutlinedButton(onClick = { showAutoBackupPwDialog = true }) {
+                                Text(
+                                    stringResource(
+                                        if (autoBackup.hasPassword) R.string.settings_auto_backup_pw_btn_change
+                                        else R.string.settings_auto_backup_pw_btn_set,
+                                    ),
+                                )
+                            }
+                            OutlinedButton(onClick = onChooseAutoBackupFolder) {
+                                Text(stringResource(R.string.settings_auto_backup_change_folder))
+                            }
+                            TextButton(onClick = onClearAutoBackupFolder) {
+                                Text(
+                                    stringResource(R.string.settings_auto_backup_remove_folder),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
                     }
                 }
@@ -593,6 +732,17 @@ fun SettingsScreen(
                 TextButton(onClick = { showBirthDatePicker = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         ) { DatePicker(state = state) }
+    }
+
+    if (showAutoBackupPwDialog) {
+        AutoBackupPasswordDialog(
+            hasExistingPassword = autoBackup.hasPassword,
+            onSave = { pw ->
+                onAutoBackupPasswordChange(pw)
+                showAutoBackupPwDialog = false
+            },
+            onDismiss = { showAutoBackupPwDialog = false },
+        )
     }
 
     editingMorningReminder?.let { isMorning ->

@@ -13,6 +13,9 @@ import de.herzchronik.HerzChronikApp
 import de.herzchronik.R
 import de.herzchronik.data.AppLanguage
 import de.herzchronik.data.AppLocale
+import de.herzchronik.data.AutoBackupState
+import de.herzchronik.data.BackupCodec
+import de.herzchronik.data.BackupDecryptionException
 import de.herzchronik.data.CsvExporter
 import de.herzchronik.data.CsvImporter
 import de.herzchronik.data.Gender
@@ -46,6 +49,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = herzChronikApp.db.measurementDao()
     private val ble = herzChronikApp.ble
     private val hc = herzChronikApp.hc
+    private val autoBackup = herzChronikApp.autoBackup
     private val coordinator = herzChronikApp.coordinator
     private val prefs = app.getSharedPreferences("herzchronik", Context.MODE_PRIVATE)
 
@@ -64,6 +68,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Persönliche Profildaten (Geburtsdatum, Geschlecht, Gewicht). */
     val userProfile: StateFlow<UserProfile> = herzChronikApp.userProfile.profile
+
+    /** Status des automatischen SAF-Ordner-Backups. */
+    val autoBackupState: StateFlow<AutoBackupState> = autoBackup.state
 
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
@@ -99,15 +106,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshHc()
     }
 
-    fun setName(name: String) = herzChronikApp.userProfile.setName(name)
-    fun setBirthDate(date: LocalDate?) = herzChronikApp.userProfile.setBirthDate(date)
-    fun setGender(gender: Gender) = herzChronikApp.userProfile.setGender(gender)
-    fun setWeightKg(weightKg: Float?) = herzChronikApp.userProfile.setWeightKg(weightKg)
-    fun setMedication(medication: String) = herzChronikApp.userProfile.setMedication(medication)
+    fun setName(name: String) {
+        herzChronikApp.userProfile.setName(name)
+        autoBackup.scheduleBackup()
+    }
+
+    fun setBirthDate(date: LocalDate?) {
+        herzChronikApp.userProfile.setBirthDate(date)
+        autoBackup.scheduleBackup()
+    }
+
+    fun setGender(gender: Gender) {
+        herzChronikApp.userProfile.setGender(gender)
+        autoBackup.scheduleBackup()
+    }
+
+    fun setWeightKg(weightKg: Float?) {
+        herzChronikApp.userProfile.setWeightKg(weightKg)
+        autoBackup.scheduleBackup()
+    }
+
+    fun setMedication(medication: String) {
+        herzChronikApp.userProfile.setMedication(medication)
+        autoBackup.scheduleBackup()
+    }
 
     fun updateReminders(updated: ReminderSettings) {
         _reminders.value = updated
         ReminderScheduler.saveAndSync(herzChronikApp, updated)
+        autoBackup.scheduleBackup()
     }
 
     // ---------- Geräte ----------
@@ -116,17 +143,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun selectDevice(address: String, name: String?) {
         herzChronikApp.knownDevices.add(address, name)
         ble.stopScan()
+        autoBackup.scheduleBackup()
         _message.value = str(R.string.msg_device_added, name ?: address)
     }
 
     fun removeKnownDevice(address: String) {
         herzChronikApp.knownDevices.remove(address)
+        autoBackup.scheduleBackup()
     }
 
     /** Antwort auf den Dialog "Neues Blutdruckgerät gefunden". */
     fun answerNewDevice(add: Boolean) {
         val device = pendingNewDevice.value ?: return
         herzChronikApp.decideNewDevice(device.address, device.name, add)
+        if (add) autoBackup.scheduleBackup()
         val label = device.name ?: device.address
         _message.value = if (add) str(R.string.msg_device_added_wait, label) else str(R.string.msg_device_ignored, label)
     }
@@ -143,6 +173,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("auto_scan", enabled).apply()
         _autoEnabled.value = enabled
         herzChronikApp.reconcileScanning()
+        autoBackup.scheduleBackup()
     }
 
     // ---------- Hintergrunddienst ----------
@@ -184,6 +215,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("clock_sync", enabled).apply()
         _clockSync.value = enabled
         ble.setClockSync(enabled)
+        autoBackup.scheduleBackup()
     }
 
     // ---------- Lebenszyklus ----------
@@ -235,6 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateTime(m: Measurement, newMillis: Long) {
         viewModelScope.launch {
             dao.update(m.copy(measuredAt = newMillis, syncedToHc = false, updatedAt = System.currentTimeMillis()))
+            autoBackup.scheduleBackup()
             val outcome = syncUnsynced()
             if (outcome is SyncOutcome.Failed) _message.value = outcome.message
         }
@@ -260,6 +293,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (rounded != null) {
                 herzChronikApp.userProfile.setWeightKg(rounded)
             }
+            autoBackup.scheduleBackup()
             if (needsResync) {
                 syncUnsynced()
             }
@@ -277,6 +311,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     updatedAt = System.currentTimeMillis(),
                 ),
             )
+            autoBackup.scheduleBackup()
         }
     }
 
@@ -289,6 +324,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     updatedAt = System.currentTimeMillis(),
                 ),
             )
+            autoBackup.scheduleBackup()
         }
     }
 
@@ -322,6 +358,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (roundedWeight != null) {
                 herzChronikApp.userProfile.setWeightKg(roundedWeight)
             }
+            autoBackup.scheduleBackup()
             val label = "$systolic/$diastolic"
             _message.value = when (val outcome = syncUnsynced()) {
                 is SyncOutcome.Synced -> str(R.string.msg_saved_and_synced, label, "")
@@ -337,6 +374,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { hc.delete(m.id) }
             }
             dao.delete(m)
+            autoBackup.scheduleBackup()
             _message.value = str(R.string.msg_measurement_deleted)
         }
     }
@@ -368,18 +406,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setWriteBp(value: Boolean) {
         prefs.edit().putBoolean("write_bp", value).apply()
         _writeBp.value = value
+        autoBackup.scheduleBackup()
         refreshHc()
     }
 
     fun setWritePulse(value: Boolean) {
         prefs.edit().putBoolean("write_pulse", value).apply()
         _writePulse.value = value
+        autoBackup.scheduleBackup()
         refreshHc()
     }
 
     fun setWriteWeight(value: Boolean) {
         prefs.edit().putBoolean("write_weight", value).apply()
         _writeWeight.value = value
+        autoBackup.scheduleBackup()
         refreshHc()
     }
 
@@ -395,11 +436,186 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Importiert vorhandene Messungen aus Health Connect (fordert ggf. zuerst Lese-Berechtigungen an). */
+    fun importFromHealthConnect(onNeedsPermissions: (Set<String>) -> Unit) {
+        viewModelScope.launch {
+            if (hc.sdkStatus() != HealthConnectClient.SDK_AVAILABLE) {
+                _message.value = str(R.string.msg_hc_not_ready)
+                return@launch
+            }
+            if (!hc.hasReadBloodPressurePermission()) {
+                onNeedsPermissions(hc.readPermissions())
+                return@launch
+            }
+            performHealthConnectImport()
+        }
+    }
+
+    fun onHcImportPermissionResult() {
+        viewModelScope.launch {
+            if (hc.hasReadBloodPressurePermission()) {
+                performHealthConnectImport()
+            } else {
+                _message.value = str(R.string.msg_hc_read_perms_denied)
+            }
+        }
+    }
+
+    private suspend fun performHealthConnectImport() {
+        try {
+            val fromHc = withContext(Dispatchers.IO) { hc.readMeasurements() }
+            if (fromHc.isEmpty()) {
+                _message.value = str(R.string.msg_hc_import_none)
+                return
+            }
+            val existing = withContext(Dispatchers.IO) { dao.getAll() }
+            val fresh = BackupCodec.filterNewMeasurements(existing, fromHc)
+            val ids = if (fresh.isNotEmpty()) withContext(Dispatchers.IO) { dao.insertAll(fresh) } else emptyList()
+            val inserted = ids.count { it != -1L }
+            val duplicates = fromHc.size - inserted
+            if (inserted > 0) autoBackup.scheduleBackup()
+            _message.value = if (inserted == 0 && duplicates > 0) {
+                "${str(R.string.msg_hc_import_none)} · ${str(R.string.msg_csv_duplicates_count, duplicates)}"
+            } else {
+                buildList {
+                    add(str(R.string.msg_hc_import_done, inserted))
+                    if (duplicates > 0) add(str(R.string.msg_csv_duplicates_count, duplicates))
+                }.joinToString(" · ")
+            }
+        } catch (e: Exception) {
+            _message.value = str(R.string.msg_hc_import_failed, e.message.orEmpty())
+        }
+    }
+
     /** Synchronisiert über den gemeinsamen Koordinator (derselbe wie im Hintergrunddienst). */
     private suspend fun syncUnsynced(): SyncOutcome {
         val outcome = coordinator.syncUnsynced()
         refreshHcNow()
         return outcome
+    }
+
+    // ---------- Versioniertes JSON-Backup & Automatisches SAF-Ordner-Backup ----------
+
+    fun exportBackup(uri: Uri, password: String?) {
+        viewModelScope.launch {
+            try {
+                val payload = autoBackup.buildCurrentPayload()
+                val encoded = withContext(Dispatchers.Default) {
+                    BackupCodec.encode(payload, password?.takeIf { it.isNotEmpty() })
+                }
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
+                        it.write(encoded.toByteArray(Charsets.UTF_8))
+                    } ?: error(str(R.string.msg_file_open_failed))
+                }
+                _message.value = str(
+                    if (password.isNullOrEmpty()) R.string.msg_backup_exported
+                    else R.string.msg_backup_exported_encrypted,
+                )
+            } catch (e: Exception) {
+                _message.value = str(R.string.msg_backup_export_failed, e.message.orEmpty())
+            }
+        }
+    }
+
+    fun inspectBackupFile(uri: Uri, onLoaded: (content: String, isEncrypted: Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader(Charsets.UTF_8).readText()
+                    } ?: error(str(R.string.msg_file_read_failed))
+                }
+                val encrypted = BackupCodec.isEncrypted(text)
+                onLoaded(text, encrypted)
+            } catch (e: Exception) {
+                _message.value = str(R.string.msg_backup_restore_failed, e.message.orEmpty())
+            }
+        }
+    }
+
+    fun restoreBackupContent(
+        text: String,
+        password: String?,
+        restoreSettings: Boolean,
+        onResult: (success: Boolean) -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                val payload = withContext(Dispatchers.Default) {
+                    BackupCodec.decode(text, password?.takeIf { it.isNotEmpty() })
+                }
+                val summary = autoBackup.applyRestoredPayload(payload, restoreSettings)
+                if (restoreSettings) {
+                    _autoEnabled.value = payload.settings.autoScan
+                    _clockSync.value = payload.settings.clockSync
+                    _writeBp.value = payload.settings.writeBp
+                    _writePulse.value = payload.settings.writePulse
+                    _writeWeight.value = payload.settings.writeWeight
+                    _reminders.value = payload.settings.reminders
+                    _themeMode.value = loadThemeMode(herzChronikApp)
+                    herzChronikApp.reconcileScanning()
+                    refreshHc()
+                }
+                val syncOutcome = if (summary.insertedMeasurements > 0) syncUnsynced() else SyncOutcome.NothingToDo
+                if (summary.insertedMeasurements > 0 || restoreSettings) {
+                    autoBackup.scheduleBackup()
+                }
+                val details = buildList {
+                    add(str(R.string.msg_backup_restored_count, summary.insertedMeasurements))
+                    if (summary.duplicateMeasurements > 0) {
+                        add(str(R.string.msg_csv_duplicates_count, summary.duplicateMeasurements))
+                    }
+                    if (summary.restoredProfileAndSettings) {
+                        add(str(R.string.msg_backup_restored_settings))
+                    }
+                    if (syncOutcome is SyncOutcome.Synced) {
+                        add(str(R.string.msg_csv_synced_suffix))
+                    }
+                }.joinToString(" · ")
+                _message.value = details
+                onResult(true)
+            } catch (_: BackupDecryptionException) {
+                _message.value = str(R.string.msg_backup_wrong_password)
+                onResult(false)
+            } catch (e: Exception) {
+                _message.value = str(R.string.msg_backup_restore_failed, e.message.orEmpty())
+                onResult(false)
+            }
+        }
+    }
+
+    fun setAutoBackupFolder(treeUri: Uri) {
+        autoBackup.setFolder(treeUri)
+        val label = autoBackup.state.value.folderLabel ?: treeUri.toString()
+        _message.value = str(R.string.msg_auto_backup_folder_set, label)
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        autoBackup.setEnabled(enabled)
+    }
+
+    fun clearAutoBackupFolder() {
+        autoBackup.clearFolder()
+        _message.value = str(R.string.msg_auto_backup_folder_cleared)
+    }
+
+    fun setAutoBackupPassword(password: String?) {
+        autoBackup.setAutoBackupPassword(password)
+        _message.value = str(
+            if (password.isNullOrEmpty()) R.string.msg_auto_backup_pw_cleared
+            else R.string.msg_auto_backup_pw_saved,
+        )
+    }
+
+    fun runAutoBackupNow() {
+        viewModelScope.launch {
+            val result = autoBackup.runBackupNow()
+            _message.value = result.fold(
+                onSuccess = { fileName -> str(R.string.msg_auto_backup_done, fileName) },
+                onFailure = { e -> str(R.string.msg_auto_backup_failed, e.message.orEmpty()) },
+            )
+        }
     }
 
     // ---------- CSV ----------
@@ -511,5 +727,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: AppThemeMode) {
         saveThemeMode(herzChronikApp, mode)
         _themeMode.value = mode
+        autoBackup.scheduleBackup()
     }
 }

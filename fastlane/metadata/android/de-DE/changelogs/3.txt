@@ -1,0 +1,5 @@
+v1.1.0:
+• Versioniertes JSON-Backup & Wiederherstellung für Messungen, Profil, Medikation, Erinnerungen und bekannte Geräte
+• Optionale AES-256-GCM-Passwortverschlüsselung (PBKDF2-HMAC-SHA256)
+• Automatisches Ordner-Backup per Android SAF (mit Android-Keystore-Schutz für das Passwort)
+• Import aus Android Health Connect (Blutdruck, Puls, Gewicht) ohne Duplikate

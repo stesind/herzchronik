@@ -6,6 +6,7 @@ import androidx.room.Room
 import de.herzchronik.ble.BpBleManager
 import de.herzchronik.ble.FoundDevice
 import de.herzchronik.data.AppDatabase
+import de.herzchronik.data.AutoBackupManager
 import de.herzchronik.data.KnownDevices
 import de.herzchronik.data.UserProfileStore
 import de.herzchronik.health.HealthConnectSync
@@ -34,6 +35,7 @@ class HerzChronikApp : Application() {
     val hc: HealthConnectSync by lazy { HealthConnectSync(this) }
     val knownDevices: KnownDevices by lazy { KnownDevices(this) }
     val userProfile: UserProfileStore by lazy { UserProfileStore(this) }
+    val autoBackup: AutoBackupManager by lazy { AutoBackupManager(this) }
     val coordinator: SyncCoordinator by lazy { SyncCoordinator(this) }
 
     private val prefs by lazy { getSharedPreferences("herzchronik", Context.MODE_PRIVATE) }

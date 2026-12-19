@@ -146,6 +146,7 @@ fun MainScreen(
     val autoEnabled by vm.autoEnabled.collectAsStateWithLifecycle()
     val clockSync by vm.clockSync.collectAsStateWithLifecycle()
     val userProfile by vm.userProfile.collectAsStateWithLifecycle()
+    val autoBackup by vm.autoBackupState.collectAsStateWithLifecycle()
     var currentLanguage by remember { mutableStateOf(AppLocale.current(context)) }
     var showMenu by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
@@ -168,6 +169,9 @@ fun MainScreen(
     var showManualDialog by remember { mutableStateOf(false) }
     var showPdfDialog by remember { mutableStateOf(false) }
     var showRemindersDialog by remember { mutableStateOf(false) }
+    var showBackupExportDialog by remember { mutableStateOf(false) }
+    var pendingBackupPassword by remember { mutableStateOf<String?>(null) }
+    var pendingBackupRestore by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var showDisclaimer by rememberSaveable {
         mutableStateOf(
             !context.getSharedPreferences("herzchronik", Context.MODE_PRIVATE)
@@ -249,13 +253,35 @@ fun MainScreen(
         PermissionController.createRequestPermissionResultContract(),
     ) { vm.onHcPermissionResult() }
 
+    val hcImportLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { vm.onHcImportPermissionResult() }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri -> uri?.let { vm.exportCsv(it) } }
 
-    val importLauncher = rememberLauncherForActivityResult(
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        val pw = pendingBackupPassword
+        pendingBackupPassword = null
+        uri?.let { vm.exportBackup(it, pw) }
+    }
+
+    val backupRestoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> uri?.let { vm.importCsv(it) } }
+    ) { uri ->
+        uri?.let {
+            vm.inspectBackupFile(it) { content, isEncrypted ->
+                pendingBackupRestore = content to isEncrypted
+            }
+        }
+    }
+
+    val autoBackupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri -> uri?.let { vm.setAutoBackupFolder(it) } }
 
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
@@ -344,6 +370,7 @@ fun MainScreen(
                 writePulse = writePulse,
                 writeWeight = writeWeight,
                 reminders = reminders,
+                autoBackup = autoBackup,
                 snackbar = snackbar,
                 onBack = { screen = AppScreen.MAIN },
                 onLanguageChange = { lang ->
@@ -373,7 +400,19 @@ fun MainScreen(
                 onWritePulseChange = { vm.setWritePulse(it) },
                 onWriteWeightChange = { vm.setWriteWeight(it) },
                 onSyncNow = { vm.syncNow() },
+                onImportFromHc = {
+                    vm.importFromHealthConnect { perms -> hcImportLauncher.launch(perms) }
+                },
                 onRemindersChange = ::updateRemindersWithPermission,
+                onExportBackup = { showBackupExportDialog = true },
+                onRestoreBackup = {
+                    backupRestoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                },
+                onChooseAutoBackupFolder = { autoBackupFolderLauncher.launch(null) },
+                onAutoBackupEnabledChange = { vm.setAutoBackupEnabled(it) },
+                onClearAutoBackupFolder = { vm.clearAutoBackupFolder() },
+                onAutoBackupPasswordChange = { vm.setAutoBackupPassword(it) },
+                onRunAutoBackupNow = { vm.runAutoBackupNow() },
             )
         }
         AppScreen.MAIN -> {
@@ -456,17 +495,24 @@ fun MainScreen(
                                         },
                                     )
                                     DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_backup_export)) },
+                                        onClick = {
+                                            showMenu = false
+                                            showBackupExportDialog = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_backup_restore)) },
+                                        onClick = {
+                                            showMenu = false
+                                            backupRestoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                        },
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.menu_csv_export)) },
                                         onClick = {
                                             showMenu = false
                                             exportLauncher.launch("blutdruck_${LocalDate.now()}.csv")
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.menu_csv_import)) },
-                                        onClick = {
-                                            showMenu = false
-                                            importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
                                         },
                                     )
                                     HorizontalDivider()
@@ -993,6 +1039,30 @@ fun MainScreen(
     }
 
     // ---------- Dialoge ----------
+    if (showBackupExportDialog) {
+        BackupExportDialog(
+            onConfirm = { password ->
+                showBackupExportDialog = false
+                pendingBackupPassword = password
+                val suffix = if (password.isNullOrEmpty()) "json" else "enc.json"
+                backupExportLauncher.launch("herzchronik-backup-${LocalDate.now()}.$suffix")
+            },
+            onDismiss = { showBackupExportDialog = false },
+        )
+    }
+
+    pendingBackupRestore?.let { (content, isEncrypted) ->
+        BackupRestoreDialog(
+            isEncrypted = isEncrypted,
+            onConfirm = { password, restoreSettings ->
+                vm.restoreBackupContent(content, password, restoreSettings) { success ->
+                    if (success) pendingBackupRestore = null
+                }
+            },
+            onDismiss = { pendingBackupRestore = null },
+        )
+    }
+
     if (showDisclaimer && screen != AppScreen.PRIVACY) {
         var dontShowAgain by rememberSaveable { mutableStateOf(false) }
         AlertDialog(
