@@ -16,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -563,7 +563,17 @@ fun MainScreen(
                     }
                 },
             ) { padding ->
+                val listState = rememberLazyListState()
+                val hasHero = measurements.isNotEmpty()
+                var hadHero by remember { mutableStateOf(hasHero) }
+                LaunchedEffect(hasHero) {
+                    if (hasHero && !hadHero) {
+                        listState.scrollToItem(0)
+                    }
+                    hadHero = hasHero
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .consumeWindowInsets(padding),
@@ -583,14 +593,14 @@ fun MainScreen(
                             userProfile,
                         )
                         item(key = "hero_latest") {
-                            val isDark = isSystemInDarkTheme()
-                            val heroBg = if (isDark) Color(0xFF192B1F) else Color(0xFFEAF5ED)
-                            val heroBorder = if (isDark) Color(0xFF3E6B4B) else Color(0xFFB7DEC3)
+                            val cardColors = LocalHerzChronikCardColors.current
+                            val heroBg = cardColors.heroContainer
+                            val heroBorder = cardColors.heroBorder
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 color = heroBg,
-                                border = BorderStroke(1.dp, heroBorder),
+                                border = heroBorder?.let { BorderStroke(1.dp, it) },
                             ) {
                                 Column(
                                     modifier = Modifier.padding(18.dp),
@@ -653,7 +663,7 @@ fun MainScreen(
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                                                border = BorderStroke(1.dp, heroBorder.copy(alpha = 0.8f)),
+                                                border = heroBorder?.let { BorderStroke(1.dp, it.copy(alpha = 0.8f)) },
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -692,7 +702,9 @@ fun MainScreen(
                                         )
                                     }
 
-                                    HorizontalDivider(color = heroBorder.copy(alpha = 0.75f))
+                                    HorizontalDivider(
+                                        color = (heroBorder ?: MaterialTheme.colorScheme.outlineVariant).copy(alpha = 0.45f),
+                                    )
                                     WeightStepperRow(
                                         weightKg = latest.weightKg ?: userProfile.weightKg,
                                         locale = locale,
@@ -1376,13 +1388,14 @@ private fun MeasurementRowCard(
     onClick: () -> Unit,
 ) {
     val accent = Color(assessment.category.colorHex)
+    val cardColors = LocalHerzChronikCardColors.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        color = cardColors.listCardContainer,
+        border = cardColors.listCardBorder?.let { BorderStroke(1.dp, it) },
     ) {
         Row(
             modifier = Modifier
