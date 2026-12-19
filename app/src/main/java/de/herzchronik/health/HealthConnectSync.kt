@@ -27,6 +27,7 @@ data class HcBloodPressurePoint(
     val measuredAtMillis: Long,
     val systolicMmHg: Double,
     val diastolicMmHg: Double,
+    val originPackage: String? = null,
 )
 
 data class HcHeartRatePoint(
@@ -39,6 +40,39 @@ data class HcWeightPoint(
     val kilograms: Double,
 )
 
+/** Löst den Package-Namen einer Health-Connect-Quell-App in einen lesbaren App-Namen auf. */
+object HealthConnectOriginLabels {
+
+    private val knownApps = mapOf(
+        "com.sec.android.app.shealth" to "Samsung Health",
+        "com.samsung.android.shealthmonitor" to "Samsung Health Monitor",
+        "com.google.android.apps.fitness" to "Google Fit",
+        "com.fitbit.FitbitMobile" to "Fitbit",
+        "com.garmin.android.apps.connectmobile" to "Garmin Connect",
+        "com.withings.wiscale2" to "Withings",
+        "com.omronhealthcare.omronconnect" to "OMRON connect",
+        "com.beurer.healthmanagerpro" to "beurer HealthManager Pro",
+        "com.beurer.healthmanager" to "beurer HealthManager",
+        "com.medisana.vitadockplus" to "VitaDock+",
+        "com.qardio.android" to "Qardio",
+        "com.ihealthlabs.android.myvitals" to "iHealth MyVitals",
+        "com.mi.health" to "Mi Fitness",
+        "com.huawei.health" to "Huawei Health",
+        "com.polar.polarflow" to "Polar Flow",
+        "de.herzchronik" to "HerzChronik",
+    )
+
+    fun resolve(
+        packageName: String?,
+        systemLabelLookup: (String) -> String? = { null },
+    ): String {
+        val pkg = packageName?.trim()?.takeIf { it.isNotEmpty() } ?: return "Health Connect"
+        systemLabelLookup(pkg)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        knownApps[pkg]?.let { return it }
+        return "Health Connect ($pkg)"
+    }
+}
+
 /** Ordnet Health-Connect-Blutdruckwerten zeitnahe Puls- und Gewichtswerte zu. */
 object HealthConnectImportMapper {
 
@@ -50,6 +84,7 @@ object HealthConnectImportMapper {
         heartRates: List<HcHeartRatePoint>,
         weights: List<HcWeightPoint>,
         nowMillis: Long = System.currentTimeMillis(),
+        originLabelLookup: (String) -> String? = { null },
     ): List<Measurement> {
         val sortedHr = heartRates.sortedBy { it.timeMillis }
         val sortedWt = weights.sortedBy { it.timeMillis }
@@ -75,12 +110,14 @@ object HealthConnectImportMapper {
                 ?.takeIf { it in 20f..350f }
                 ?.let(::roundWeightTenths)
 
+            val source = HealthConnectOriginLabels.resolve(bp.originPackage, originLabelLookup)
+
             Measurement(
                 systolic = sys,
                 diastolic = dia,
                 pulse = pulse,
                 measuredAt = bp.measuredAtMillis,
-                source = "Health Connect",
+                source = source,
                 fingerprint = "hc:${bp.recordId}",
                 syncedToHc = true,
                 updatedAt = nowMillis,
@@ -225,6 +262,7 @@ class HealthConnectSync(private val context: Context) {
                     measuredAtMillis = rec.time.toEpochMilli(),
                     systolicMmHg = rec.systolic.inMillimetersOfMercury,
                     diastolicMmHg = rec.diastolic.inMillimetersOfMercury,
+                    originPackage = rec.metadata.dataOrigin.packageName,
                 )
             }
             bpToken = resp.pageToken
@@ -280,8 +318,19 @@ class HealthConnectSync(private val context: Context) {
             }
         }
 
-        return HealthConnectImportMapper.map(bpPoints, hrPoints, wtPoints)
+        return HealthConnectImportMapper.map(
+            bloodPressures = bpPoints,
+            heartRates = hrPoints,
+            weights = wtPoints,
+            originLabelLookup = ::resolveAppLabel,
+        )
     }
+
+    private fun resolveAppLabel(packageName: String): String? = runCatching {
+        val pm = context.packageManager
+        val info = pm.getApplicationInfo(packageName, 0)
+        pm.getApplicationLabel(info).toString().takeIf { it.isNotBlank() && it != packageName }
+    }.getOrNull()
 
     suspend fun delete(id: Long) {
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
