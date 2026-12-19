@@ -1,0 +1,16 @@
+HerzChronik is a privacy-focused blood pressure logbook for Android. Automatically import readings from Bluetooth LE blood pressure monitors, analyze trends locally on your device, export printable PDF doctor reports and CSV files, and optionally sync with Android Health Connect.
+
+Features:
+• Bluetooth LE & Background Sync: Supports the standard Bluetooth Blood Pressure Profile (0x1810 / 0x2A35, optional RACP 0x2A52) without requiring Bluetooth pairing. Unknown devices are never connected automatically without your confirmation. Optional background service receives readings even when the app is closed, reads monitor battery level, and can synchronize the monitor's clock.
+• Offline History & Manual Entry: Saves the latest reading immediately and presents older offline readings from the monitor in a review table before importing. Add manual readings, attach notes, and avoid duplicates via fingerprinting.
+• Classification, Weight & Medication: Automatic blood pressure classification according to ESC/ESH guidelines (7 levels from Low to Grade 3) with age-adjusted target ranges. Track body weight in 0.1 kg steps and mark per reading whether medication was taken.
+• Charts & Averages: Interactive trend charts for systolic/diastolic blood pressure, pulse, and weight (7 / 30 / 90 days / All) with reference guidelines plus morning, evening, and 7-day averages.
+• PDF Doctor Report & CSV Export/Import: Create printable A4 PDF reports with patient details, summary statistics, vector trend chart, and measurement table. Export and import CSV files with deduplication.
+• Optional Android Health Connect Sync: Individually toggle syncing for blood pressure, heart rate, and weight (updates and deletions stay in sync). Works completely without Health Connect or Google Play.
+• Measurement Reminders: Configurable daily morning and evening reminders.
+
+Privacy:
+All measurements and settings are stored strictly locally on your device. No account, no cloud, and no tracking.
+
+Medical Disclaimer:
+This app is intended solely for personal record-keeping and does not constitute medical advice, diagnosis, or treatment. Always consult a doctor if you have questions or symptoms.

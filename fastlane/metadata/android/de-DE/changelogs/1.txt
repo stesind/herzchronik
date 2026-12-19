@@ -1,0 +1,7 @@
+Erstveröffentlichung (v1.0.0):
+• Automatisches Einlesen per Bluetooth LE (Standard-Blutdruckprofil) mit optionalem Hintergrunddienst
+• Prüftabelle für Offline-Messungen, manuelle Eingabe, Notizen, Gewicht (0,1 kg) & Medikation
+• Blutdruck-Einordnung (ESC/ESH) und interaktive Verlaufsdiagramme
+• Druckfertiger A4-PDF-Arztbericht sowie CSV-Export/-Import
+• Optionales Android Health Connect und tägliche Mess-Erinnerungen
+• Deutsch & Englisch

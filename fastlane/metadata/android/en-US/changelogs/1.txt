@@ -1,0 +1,7 @@
+Initial release (v1.0.0):
+• Automatic Bluetooth LE blood pressure import (standard BLE Blood Pressure Profile) with optional background sync
+• Offline measurement review table, manual entry, notes, weight tracking (0.1 kg steps), and medication tracking
+• ESC/ESH blood pressure classification and interactive trend charts
+• Printable A4 PDF doctor reports and CSV export/import
+• Optional Android Health Connect sync and daily measurement reminders
+• English and German UI

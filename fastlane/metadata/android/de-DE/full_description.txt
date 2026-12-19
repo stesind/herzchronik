@@ -1,0 +1,16 @@
+HerzChronik ist ein datenschutzfreundliches Blutdrucktagebuch für Android. Lies Messungen automatisch von Bluetooth-LE-Blutdruckmessgeräten ein, werte Verläufe lokal auf dem Gerät aus, erstelle druckfertige PDF-Arztberichte sowie CSV-Exporte und synchronisiere bei Bedarf optional mit Android Health Connect.
+
+Funktionen:
+• Bluetooth LE & Hintergrunddienst: Unterstützt das standardisierte Bluetooth-Blutdruckprofil (0x1810 / 0x2A35, optional RACP 0x2A52) ohne vorherige Kopplung. Unbekannte Geräte werden nie ungefragt verbunden. Der optionale Hintergrunddienst empfängt Messungen auch bei geschlossener App, liest den Akkustand aus und stellt auf Wunsch die Uhr des Messgeräts.
+• Offline-Verlauf & manuelle Eingabe: Speichert die neueste Messung sofort und zeigt ältere, offline gespeicherte Messungen vor dem Import in einer Prüftabelle an. Manuelle Eingaben, Notizen und Duplikatschutz per Fingerprint inklusive.
+• Einordnung, Gewicht & Medikation: Automatische Blutdruck-Einordnung nach ESC/ESH-Leitlinie (7 Stufen von Niedrig bis Grad 3) mit altersangepasstem Zielbereich. Gewicht in 0,1-kg-Schritten und Medikamenteneinnahme pro Messung dokumentierbar.
+• Diagramme & Statistiken: Interaktive Verlaufsdiagramme für Blutdruck, Puls und Gewicht (7 / 30 / 90 Tage / Alle) mit Richtlinien sowie Morgen-, Abend- und 7-Tage-Durchschnitt.
+• PDF-Arztbericht & CSV-Export/-Import: Druckfertiger A4-Arztbericht mit Patientendaten, Kennwerten, Vektor-Verlaufsdiagramm und Messwert-Tabelle. CSV-Export und -Import mit Duplikaterkennung.
+• Optionales Android Health Connect: Einzeln schaltbare Synchronisation für Blutdruck, Puls und Gewicht (Änderungen und Löschungen bleiben synchron). Funktioniert vollständig ohne Health Connect oder Google Play.
+• Mess-Erinnerungen: Konfigurierbare tägliche Morgen- und Abend-Erinnerungen.
+
+Datenschutz:
+Alle Messungen und Einstellungen bleiben ausschließlich lokal auf dem Gerät. Kein Konto, keine Cloud, kein Tracking.
+
+Medizinischer Hinweis:
+Diese App dient ausschließlich der persönlichen Dokumentation und stellt keinerlei medizinische Beratung, Diagnose oder Behandlung dar. Bei Fragen oder Beschwerden wende dich bitte immer an eine Ärztin oder einen Arzt.
