@@ -5,8 +5,8 @@ Features:
 • Offline History & Manual Entry: Saves the latest reading immediately and presents older offline readings from the monitor in a review table before importing. Add manual readings, attach notes, and avoid duplicates via fingerprinting.
 • Classification, Weight & Medication: Automatic blood pressure classification according to ESC/ESH guidelines (7 levels from Low to Grade 3) with age-adjusted target ranges. Track body weight in 0.1 kg steps and mark per reading whether medication was taken.
 • Charts & Averages: Interactive trend charts for systolic/diastolic blood pressure, pulse, and weight (7 / 30 / 90 days / All) with reference guidelines plus morning, evening, and 7-day averages.
-• PDF Doctor Report & CSV Export/Import: Create printable A4 PDF reports with patient details, summary statistics, vector trend chart, and measurement table. Export and import CSV files with deduplication.
-• Optional Android Health Connect Sync: Individually toggle syncing for blood pressure, heart rate, and weight (updates and deletions stay in sync). Works completely without Health Connect or Google Play.
+• Encrypted Backups, PDF Report & CSV Export: Create versioned JSON backups (measurements, profile, medication, reminders, known devices) with optional AES-256-GCM password encryption and automatic folder backups via Android SAF. Generate printable A4 PDF doctor reports and CSV exports.
+• Optional Android Health Connect Sync & Import: Individually toggle syncing for blood pressure, heart rate, and weight, or import existing readings from Health Connect without duplicates. Works completely without Health Connect or Google Play.
 • Measurement Reminders: Configurable daily morning and evening reminders.
 
 Privacy:

@@ -5,8 +5,8 @@ Funktionen:
 • Offline-Verlauf & manuelle Eingabe: Speichert die neueste Messung sofort und zeigt ältere, offline gespeicherte Messungen vor dem Import in einer Prüftabelle an. Manuelle Eingaben, Notizen und Duplikatschutz per Fingerprint inklusive.
 • Einordnung, Gewicht & Medikation: Automatische Blutdruck-Einordnung nach ESC/ESH-Leitlinie (7 Stufen von Niedrig bis Grad 3) mit altersangepasstem Zielbereich. Gewicht in 0,1-kg-Schritten und Medikamenteneinnahme pro Messung dokumentierbar.
 • Diagramme & Statistiken: Interaktive Verlaufsdiagramme für Blutdruck, Puls und Gewicht (7 / 30 / 90 Tage / Alle) mit Richtlinien sowie Morgen-, Abend- und 7-Tage-Durchschnitt.
-• PDF-Arztbericht & CSV-Export/-Import: Druckfertiger A4-Arztbericht mit Patientendaten, Kennwerten, Vektor-Verlaufsdiagramm und Messwert-Tabelle. CSV-Export und -Import mit Duplikaterkennung.
-• Optionales Android Health Connect: Einzeln schaltbare Synchronisation für Blutdruck, Puls und Gewicht (Änderungen und Löschungen bleiben synchron). Funktioniert vollständig ohne Health Connect oder Google Play.
+• Verschlüsselte Backups, PDF-Arztbericht & CSV-Export: Versionierte JSON-Backups (Messungen, Profil, Medikation, Erinnerungen, bekannte Geräte) mit optionaler AES-256-GCM-Passwortverschlüsselung und automatischem SAF-Ordner-Backup. Druckfertiger A4-Arztbericht und CSV-Export.
+• Optionales Android Health Connect (Sync & Import): Einzeln schaltbare Synchronisation für Blutdruck, Puls und Gewicht sowie Import vorhandener Messungen aus Health Connect ohne Duplikate. Funktioniert vollständig ohne Health Connect oder Google Play.
 • Mess-Erinnerungen: Konfigurierbare tägliche Morgen- und Abend-Erinnerungen.
 
 Datenschutz:
