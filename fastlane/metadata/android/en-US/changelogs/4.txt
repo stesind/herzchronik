@@ -1,0 +1,5 @@
+v1.2.0:
+• Charts: added 1-year range and automatic daily, weekly, monthly, and quarterly averages for large histories
+• Health Connect import: automatically resolves source app names (e.g., Samsung Health, Samsung Health Monitor, Google Fit)
+• Refined borderless Blue/Teal theme for light and dark mode
+• Fixed startup scroll position so the latest measurement hero card is immediately visible

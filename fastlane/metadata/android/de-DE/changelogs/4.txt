@@ -1,0 +1,5 @@
+v1.2.0:
+• Diagramm: neuer Zeitraum „1 Jahr“ und automatische Tages-, Wochen-, Monats- & Quartalsdurchschnitte bei langen Verläufen
+• Health-Connect-Import: erkennt automatisch die Quell-App (z. B. Samsung Health, Samsung Health Monitor, Google Fit)
+• Überarbeitetes randloses Blau-/Teal-Theme für Hell- und Dunkelmodus
+• Start-Scrollposition behoben, sodass die Hero-Karte direkt vollständig sichtbar ist
