@@ -36,6 +36,11 @@ Android app (Kotlin, Jetpack Compose) for automatically importing blood pressure
 
 All measurements and settings are stored strictly locally on the device (`herzchronik.db` in Room/SQLite and `SharedPreferences`) and optionally written to **Android Health Connect**. No account, no cloud, and no tracking – see [PRIVACY.md](PRIVACY.md) for details.
 
+## Installation
+
+- **Direct APK download:** Download the latest `HerzChronik-v*.apk` from [GitHub Releases](https://github.com/stesind/herzchronik/releases).
+- **Automatic updates via Obtainium:** Add `https://github.com/stesind/herzchronik` in [Obtainium](https://github.com/ImranR98/Obtainium) to install HerzChronik and receive automatic updates directly from GitHub Releases.
+
 ## Build & Test
 
 ### Requirements
