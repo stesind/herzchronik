@@ -36,6 +36,11 @@ Android-App (Kotlin, Jetpack Compose) zum automatischen Einlesen von Blutdruckme
 
 Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät gespeichert (`herzchronik.db` in Room/SQLite und `SharedPreferences`) und nur auf Wunsch an **Android Health Connect** übertragen. Es gibt kein Nutzerkonto, keine Cloud und kein Tracking – Details siehe [PRIVACY.de.md](PRIVACY.de.md).
 
+## Installation
+
+- **Direkter APK-Download:** Lade die aktuelle `HerzChronik-v*.apk` unter [GitHub Releases](https://github.com/stesind/herzchronik/releases) herunter.
+- **Automatische Updates mit Obtainium:** Füge in [Obtainium](https://github.com/ImranR98/Obtainium) einfach `https://github.com/stesind/herzchronik` als neue App hinzu, um HerzChronik direkt aus den GitHub Releases zu installieren und automatisch aktuell zu halten.
+
 ## Projekt bauen & testen
 
 ### Voraussetzungen
