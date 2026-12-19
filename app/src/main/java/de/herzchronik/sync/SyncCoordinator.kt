@@ -156,6 +156,8 @@ class SyncCoordinator(private val app: HerzChronikApp) {
             return
         }
 
+        app.autoBackup.scheduleBackup()
+
         when (val outcome = syncUnsynced()) {
             is SyncOutcome.Synced -> report(str(R.string.msg_saved_and_synced, label, olderSuffix))
             is SyncOutcome.Disabled -> report(str(R.string.msg_saved_only, label, olderSuffix))
@@ -248,6 +250,7 @@ class SyncCoordinator(private val app: HerzChronikApp) {
         )
         val inserted = ids.count { it != -1L }
         _pendingOlder.value = _pendingOlder.value.filterNot { it.selected }
+        if (inserted > 0) app.autoBackup.scheduleBackup()
         return when (val outcome = syncUnsynced()) {
             is SyncOutcome.Synced -> str(R.string.msg_imported_and_synced, inserted)
             is SyncOutcome.Failed -> str(R.string.msg_imported_hc_failed, inserted, outcome.message)

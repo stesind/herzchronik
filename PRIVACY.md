@@ -28,10 +28,8 @@ All data you record or configure is stored exclusively on your Android device (i
 Synchronization with **Android Health Connect** is completely optional and controlled individually by you in Settings.
 
 - **Permissions requested**:
-  - `WRITE_BLOOD_PRESSURE` – writes systolic and diastolic blood pressure readings
-  - `WRITE_HEART_RATE` – writes pulse (heart rate) readings
-  - `WRITE_WEIGHT` – writes weight entries
-- HerzChronik only writes the data types you explicitly enable. It does **not** read health data from other apps in Health Connect.
+  - `WRITE_BLOOD_PRESSURE`, `WRITE_HEART_RATE`, `WRITE_WEIGHT` – writes blood pressure, pulse (heart rate), and weight entries you explicitly enable
+  - `READ_BLOOD_PRESSURE`, `READ_HEART_RATE`, `READ_WEIGHT`, `READ_HEALTH_DATA_HISTORY` – requested **only** when you explicitly tap *Import from Health Connect* to import existing readings into your local HerzChronik database
 - Updating a measurement’s time or weight updates the corresponding Health Connect record; deleting a measurement in HerzChronik also removes that record from Health Connect.
 - You can disable synchronization in HerzChronik or revoke permissions at any time in Android’s Health Connect settings.
 
@@ -43,9 +41,9 @@ HerzChronik only requests Android permissions required for its features:
 - **Foreground service & boot (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`)**: used only if you enable automatic background synchronization or daily measurement reminders.
 - **Notifications (`POST_NOTIFICATIONS`)**: used solely to show background service status, confirmation prompts for newly discovered monitors, sync alerts, and your configured measurement reminders.
 
-## 5. Exports & Sharing (PDF / CSV)
+## 5. Backups, Exports & Sharing (JSON / PDF / CSV)
 
-PDF doctor reports and CSV files are generated locally on your device and are only saved or shared when you explicitly initiate an export or share action via Android’s system picker or share sheet.
+Versioned JSON backups (optionally password-encrypted using AES-256-GCM and PBKDF2-HMAC-SHA256), PDF doctor reports, and CSV files are generated locally on your device and are only saved or shared when you explicitly initiate an action via Android’s system picker or share sheet. If you enable automatic folder backups, HerzChronik only writes to the specific folder you select via Android’s Storage Access Framework (SAF); an optional auto-backup password is stored encrypted locally via Android Keystore.
 
 ## 6. Data Deletion
 

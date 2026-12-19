@@ -390,4 +390,64 @@
     <string name="pdf_col_med_note">Medication / Note</string>
     <string name="pdf_footer">HerzChronik · ESC/ESH classification · * = irregular pulse · ✓/✗ = medication taken</string>
     <string name="pdf_page_number">Page %1$d / %2$d</string>
+
+    <!-- Backup & Restore -->
+    <string name="menu_backup_export">Create backup</string>
+    <string name="menu_backup_restore">Restore backup</string>
+    <string name="settings_backup_title">Backup &amp; Restore</string>
+    <string name="settings_backup_desc">Save measurements, profile, medication, reminders, and known devices in a versioned JSON backup (optionally password-encrypted).</string>
+    <string name="settings_backup_export_btn">Create backup</string>
+    <string name="settings_backup_restore_btn">Restore backup</string>
+    <string name="settings_auto_backup_title">Automatic folder backup</string>
+    <string name="settings_auto_backup_desc">Automatically saves a current backup into a chosen folder (e.g., local storage, Syncthing, or Nextcloud via Android SAF) whenever data changes.</string>
+    <string name="settings_auto_backup_enable">Automatically update backup</string>
+    <string name="settings_auto_backup_folder">Folder: %1$s</string>
+    <string name="settings_auto_backup_no_folder">No folder selected</string>
+    <string name="settings_auto_backup_choose_folder">Choose folder</string>
+    <string name="settings_auto_backup_change_folder">Change folder</string>
+    <string name="settings_auto_backup_remove_folder">Remove folder</string>
+    <string name="settings_auto_backup_now">Back up now</string>
+    <string name="settings_auto_backup_last">Last backup: %1$s</string>
+    <string name="settings_auto_backup_error">Last backup failed: %1$s</string>
+    <string name="settings_auto_backup_pw_set">Encryption: enabled (AES-256-GCM)</string>
+    <string name="settings_auto_backup_pw_none">Encryption: disabled (plain JSON)</string>
+    <string name="settings_auto_backup_pw_btn_set">Set password</string>
+    <string name="settings_auto_backup_pw_btn_change">Change password</string>
+    <string name="dialog_backup_export_title">Create backup</string>
+    <string name="dialog_backup_export_hint">Optionally enter a password to encrypt the backup with AES-256-GCM. Leave empty for an unencrypted JSON file.</string>
+    <string name="dialog_backup_password_label">Password (optional)</string>
+    <string name="dialog_backup_password_confirm_label">Confirm password</string>
+    <string name="dialog_backup_password_mismatch">Passwords do not match</string>
+    <string name="dialog_backup_password_required">Please enter a password</string>
+    <string name="dialog_backup_export_confirm">Choose location</string>
+    <string name="dialog_backup_restore_title">Restore backup</string>
+    <string name="dialog_backup_restore_encrypted_hint">This backup is password-encrypted. Enter the password to decrypt and restore it.</string>
+    <string name="dialog_backup_restore_plain_hint">Restore measurements from this backup? Existing measurements are skipped automatically.</string>
+    <string name="dialog_backup_restore_settings_check">Also restore profile, settings, and known devices</string>
+    <string name="dialog_backup_restore_password_label">Backup password</string>
+    <string name="dialog_backup_restore_confirm">Restore</string>
+    <string name="dialog_auto_backup_pw_title">Auto-backup encryption</string>
+    <string name="dialog_auto_backup_pw_hint">The password is stored encrypted on this device via Android Keystore. Remember it to restore backups on another device.</string>
+    <string name="dialog_auto_backup_pw_remove">Disable encryption</string>
+    <string name="msg_backup_exported">Backup saved</string>
+    <string name="msg_backup_exported_encrypted">Encrypted backup saved</string>
+    <string name="msg_backup_export_failed">Backup failed: %1$s</string>
+    <string name="msg_backup_wrong_password">Wrong password or corrupted backup file</string>
+    <string name="msg_backup_restore_failed">Restore failed: %1$s</string>
+    <string name="msg_backup_restored_count">%1$d measurement(s) restored</string>
+    <string name="msg_backup_restored_settings">profile &amp; settings updated</string>
+    <string name="msg_auto_backup_folder_set">Automatic backup enabled for %1$s</string>
+    <string name="msg_auto_backup_folder_cleared">Automatic backup folder removed</string>
+    <string name="msg_auto_backup_pw_saved">Auto-backup encryption enabled</string>
+    <string name="msg_auto_backup_pw_cleared">Auto-backup encryption disabled</string>
+    <string name="msg_auto_backup_done">Automatic backup updated (%1$s)</string>
+    <string name="msg_auto_backup_failed">Automatic backup failed: %1$s</string>
+
+    <!-- Health Connect Import -->
+    <string name="settings_hc_import_btn">Import from Health Connect</string>
+    <string name="settings_hc_import_hint">Imports existing blood pressure readings (plus matching pulse and weight records) from Health Connect without duplicating existing entries.</string>
+    <string name="msg_hc_read_perms_denied">Health Connect read permission was not granted</string>
+    <string name="msg_hc_import_none">No new measurements found in Health Connect</string>
+    <string name="msg_hc_import_done">%1$d measurement(s) imported from Health Connect</string>
+    <string name="msg_hc_import_failed">Health Connect import failed: %1$s</string>
 </resources>

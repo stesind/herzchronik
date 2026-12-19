@@ -390,4 +390,64 @@
     <string name="pdf_col_med_note">Medikation / Notiz</string>
     <string name="pdf_footer">HerzChronik · Einordnung nach ESC/ESH-Leitlinie · * = unregelmäßiger Puls · ✓/✗ = Medikament eingenommen</string>
     <string name="pdf_page_number">Seite %1$d / %2$d</string>
+
+    <!-- Backup & Wiederherstellung -->
+    <string name="menu_backup_export">Backup erstellen</string>
+    <string name="menu_backup_restore">Backup wiederherstellen</string>
+    <string name="settings_backup_title">Backup &amp; Wiederherstellung</string>
+    <string name="settings_backup_desc">Sichert Messungen, Profil, Medikation, Erinnerungen und bekannte Geräte in einem versionierten JSON-Backup (optional passwortverschlüsselt).</string>
+    <string name="settings_backup_export_btn">Backup erstellen</string>
+    <string name="settings_backup_restore_btn">Wiederherstellen</string>
+    <string name="settings_auto_backup_title">Automatisches Ordner-Backup</string>
+    <string name="settings_auto_backup_desc">Speichert bei Änderungen automatisch ein aktuelles Backup in einem gewählten Ordner (z. B. lokal, Syncthing oder Nextcloud über Android SAF).</string>
+    <string name="settings_auto_backup_enable">Backup automatisch aktualisieren</string>
+    <string name="settings_auto_backup_folder">Ordner: %1$s</string>
+    <string name="settings_auto_backup_no_folder">Kein Ordner ausgewählt</string>
+    <string name="settings_auto_backup_choose_folder">Ordner wählen</string>
+    <string name="settings_auto_backup_change_folder">Ordner ändern</string>
+    <string name="settings_auto_backup_remove_folder">Ordner entfernen</string>
+    <string name="settings_auto_backup_now">Jetzt sichern</string>
+    <string name="settings_auto_backup_last">Letztes Backup: %1$s</string>
+    <string name="settings_auto_backup_error">Letztes Backup fehlgeschlagen: %1$s</string>
+    <string name="settings_auto_backup_pw_set">Verschlüsselung: aktiv (AES-256-GCM)</string>
+    <string name="settings_auto_backup_pw_none">Verschlüsselung: aus (Klartext-JSON)</string>
+    <string name="settings_auto_backup_pw_btn_set">Passwort setzen</string>
+    <string name="settings_auto_backup_pw_btn_change">Passwort ändern</string>
+    <string name="dialog_backup_export_title">Backup erstellen</string>
+    <string name="dialog_backup_export_hint">Optional ein Passwort vergeben, um das Backup mit AES-256-GCM zu verschlüsseln. Leer lassen für eine unverschlüsselte JSON-Datei.</string>
+    <string name="dialog_backup_password_label">Passwort (optional)</string>
+    <string name="dialog_backup_password_confirm_label">Passwort wiederholen</string>
+    <string name="dialog_backup_password_mismatch">Passwörter stimmen nicht überein</string>
+    <string name="dialog_backup_password_required">Bitte ein Passwort eingeben</string>
+    <string name="dialog_backup_export_confirm">Speicherort wählen</string>
+    <string name="dialog_backup_restore_title">Backup wiederherstellen</string>
+    <string name="dialog_backup_restore_encrypted_hint">Dieses Backup ist passwortverschlüsselt. Gib das Passwort ein, um es zu entschlüsseln und wiederherzustellen.</string>
+    <string name="dialog_backup_restore_plain_hint">Messungen aus diesem Backup wiederherstellen? Bereits vorhandene Messungen werden automatisch übersprungen.</string>
+    <string name="dialog_backup_restore_settings_check">Auch Profil, Einstellungen und bekannte Geräte wiederherstellen</string>
+    <string name="dialog_backup_restore_password_label">Backup-Passwort</string>
+    <string name="dialog_backup_restore_confirm">Wiederherstellen</string>
+    <string name="dialog_auto_backup_pw_title">Auto-Backup-Verschlüsselung</string>
+    <string name="dialog_auto_backup_pw_hint">Das Passwort wird auf diesem Gerät verschlüsselt im Android Keystore gespeichert. Merke es dir für die Wiederherstellung auf einem anderen Gerät.</string>
+    <string name="dialog_auto_backup_pw_remove">Verschlüsselung deaktivieren</string>
+    <string name="msg_backup_exported">Backup gespeichert</string>
+    <string name="msg_backup_exported_encrypted">Verschlüsseltes Backup gespeichert</string>
+    <string name="msg_backup_export_failed">Backup fehlgeschlagen: %1$s</string>
+    <string name="msg_backup_wrong_password">Falsches Passwort oder beschädigte Backup-Datei</string>
+    <string name="msg_backup_restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
+    <string name="msg_backup_restored_count">%1$d Messung(en) wiederhergestellt</string>
+    <string name="msg_backup_restored_settings">Profil &amp; Einstellungen übernommen</string>
+    <string name="msg_auto_backup_folder_set">Automatisches Backup für %1$s aktiviert</string>
+    <string name="msg_auto_backup_folder_cleared">Auto-Backup-Ordner entfernt</string>
+    <string name="msg_auto_backup_pw_saved">Auto-Backup-Verschlüsselung aktiviert</string>
+    <string name="msg_auto_backup_pw_cleared">Auto-Backup-Verschlüsselung deaktiviert</string>
+    <string name="msg_auto_backup_done">Automatisches Backup aktualisiert (%1$s)</string>
+    <string name="msg_auto_backup_failed">Automatisches Backup fehlgeschlagen: %1$s</string>
+
+    <!-- Health-Connect-Import -->
+    <string name="settings_hc_import_btn">Aus Health Connect importieren</string>
+    <string name="settings_hc_import_hint">Importiert vorhandene Blutdruckwerte (inkl. zeitnaher Puls- und Gewichtsdaten) aus Health Connect ohne Duplikate.</string>
+    <string name="msg_hc_read_perms_denied">Lese-Berechtigung für Health Connect wurde nicht erteilt</string>
+    <string name="msg_hc_import_none">Keine neuen Messungen in Health Connect gefunden</string>
+    <string name="msg_hc_import_done">%1$d Messung(en) aus Health Connect importiert</string>
+    <string name="msg_hc_import_failed">Health-Connect-Import fehlgeschlagen: %1$s</string>
 </resources>

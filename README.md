@@ -23,11 +23,13 @@ Android app (Kotlin, Jetpack Compose) for automatically importing blood pressure
   - Configured medication is stored with each measurement; toggle *Medication taken* per reading.
 - **Charts & Analytics**
   - Interactive blood pressure (systolic/diastolic), pulse, and weight trend charts with time range filters (*7 / 30 / 90 days / All*), reference guidelines (120 / 140 / 90 mmHg), plus **morning/evening and 7-day averages**.
-- **PDF Doctor Report & CSV Export/Import**
+- **Backup & Restore, PDF Doctor Report & CSV Export**
+  - Versioned **JSON backup & restore** covering measurements, profile, medication, reminders, and known devices – with optional **AES-256-GCM password encryption** (PBKDF2-HMAC-SHA256) and **automatic folder backups** via Android Storage Access Framework (SAF, ideal for local storage, Syncthing, or Nextcloud).
   - Printable **A4 PDF doctor report** with time range selection, patient info, summary metrics, vector trend chart, and multi-page measurement table – save or share/print directly.
-  - **CSV export** (semicolon-separated, UTF-8 with BOM for Excel/LibreOffice) and **CSV import** with deduplication.
+  - **CSV export** (semicolon-separated, UTF-8 with BOM for Excel/LibreOffice).
 - **Android Health Connect**
   - Individual toggles to sync **Blood pressure**, **Pulse (Heart rate)**, and **Weight**; later time or weight edits update existing records via stable `clientRecordId`, and deletions remove them from Health Connect as well.
+  - On-demand **import from Health Connect** to bring existing blood pressure readings (with matching pulse and weight records) into HerzChronik without duplicates.
 - **Measurement Reminders & Multilingual UI**
   - Configurable daily morning and evening measurement reminders (rescheduled automatically after reboot).
   - Available in **English** and **German** (follows Android system language or switchable inside Settings / Android per-app language settings).

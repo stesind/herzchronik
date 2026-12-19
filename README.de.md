@@ -23,11 +23,13 @@ Android-App (Kotlin, Jetpack Compose) zum automatischen Einlesen von Blutdruckme
   - Die in den Einstellungen hinterlegte Medikation wird zu jeder Messung gespeichert; per Checkbox lässt sich pro Messung markieren, ob das Medikament eingenommen wurde.
 - **Diagramm & Statistiken**
   - Interaktives Verlaufsdiagramm für Blutdruck (Systole/Diastole), Puls und Gewicht mit Zeitraumfilter (*7 / 30 / 90 Tage / Alle*), Richtlinien (120 / 140 / 90 mmHg) sowie **Morgen-/Abend- und 7-Tage-Durchschnitt**.
-- **Arztbericht (PDF) & CSV-Export/-Import**
+- **Backup & Wiederherstellung, Arztbericht (PDF) & CSV-Export**
+  - Versioniertes **JSON-Backup & Wiederherstellung** für Messungen, Profil, Medikation, Erinnerungen und bekannte Geräte – mit optionaler **AES-256-GCM-Passwortverschlüsselung** (PBKDF2-HMAC-SHA256) sowie **automatischem Ordner-Backup** über Android Storage Access Framework (SAF, ideal für lokalen Speicher, Syncthing oder Nextcloud).
   - Druckfertiger **A4-Arztbericht (PDF)** mit Zeitraumauswahl, Patientendaten, Kennwerten, Vektor-Verlaufsdiagramm und mehrseitiger Messwert-Tabelle – zum Speichern oder direkten Teilen/Drucken.
-  - **CSV-Export** (Semikolon-getrennt, UTF-8 mit BOM für Excel/LibreOffice) und passender **CSV-Import** mit Duplikaterkennung.
+  - **CSV-Export** (Semikolon-getrennt, UTF-8 mit BOM für Excel/LibreOffice).
 - **Android Health Connect**
   - Einzeln schaltbare Synchronisation für **Blutdruck**, **Puls (Herzfrequenz)** und **Gewicht**; nachträgliche Zeit- und Gewichtsänderungen aktualisieren bestehende Einträge (stabile `clientRecordId`), Löschen entfernt sie auch aus Health Connect.
+  - **Import aus Health Connect** auf Knopfdruck, um vorhandene Blutdruckwerte (inkl. zeitnaher Puls- und Gewichtsdaten) ohne Duplikate in HerzChronik zu übernehmen.
 - **Mess-Erinnerungen & Mehrsprachigkeit**
   - Konfigurierbare tägliche Morgen- und Abend-Erinnerungen (inkl. Neuplanung nach Geräteneustart).
   - Verfügbar auf **Deutsch** und **Englisch** (automatisch nach Android-Systemsprache oder direkt in den App-Einstellungen umschaltbar).
