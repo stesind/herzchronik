@@ -1,0 +1,3 @@
+v1.0.1:
+• Vorbereitung für F-Droid / IzzyOnDroid (automatische Foojay-/JetBrains-Toolchain-Sperre entfernt)
+• Mehrsprachige Fastlane-Metadaten, Icon, Feature-Grafiken und Screenshots hinzugefügt
