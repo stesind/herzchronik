@@ -1,0 +1,3 @@
+v1.0.1:
+• Prepare F-Droid / IzzyOnDroid release compatibility (removed automatic Foojay/JetBrains daemon JVM lock)
+• Added multilingual Fastlane store metadata, icon, feature graphics, and screenshots
