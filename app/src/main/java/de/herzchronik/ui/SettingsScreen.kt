@@ -902,11 +902,12 @@ private fun SettingsSectionCard(
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val cardColors = LocalHerzChronikCardColors.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        color = cardColors.settingsCardContainer,
+        border = cardColors.settingsCardBorder?.let { BorderStroke(1.dp, it) },
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

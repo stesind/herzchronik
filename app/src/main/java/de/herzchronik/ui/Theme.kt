@@ -10,6 +10,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import de.herzchronik.R
@@ -23,6 +26,36 @@ enum class AppThemeMode(val key: String, @StringRes val labelRes: Int) {
         fun supportsDynamicColor(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
 }
+
+@Immutable
+data class HerzChronikCardColors(
+    val heroContainer: Color,
+    val heroBorder: Color?,
+    val listCardContainer: Color,
+    val listCardBorder: Color?,
+    val settingsCardContainer: Color,
+    val settingsCardBorder: Color?,
+)
+
+private val BlueTealLightCardColors = HerzChronikCardColors(
+    heroContainer = Color(0xFFB5DFDD),
+    heroBorder = null,
+    listCardContainer = Color(0xFFD9EFEE),
+    listCardBorder = null,
+    settingsCardContainer = Color(0xFFD9EFEE),
+    settingsCardBorder = null,
+)
+
+private val BlueTealDarkCardColors = HerzChronikCardColors(
+    heroContainer = Color(0xFF215A63),
+    heroBorder = null,
+    listCardContainer = Color(0xFF0D2529),
+    listCardBorder = null,
+    settingsCardContainer = Color(0xFF0D2529),
+    settingsCardBorder = null,
+)
+
+val LocalHerzChronikCardColors = staticCompositionLocalOf { BlueTealLightCardColors }
 
 private val BlueTealLightScheme = lightColorScheme(
     primary = Color(0xFF1565C0),
@@ -42,7 +75,7 @@ private val BlueTealLightScheme = lightColorScheme(
     surface = Color(0xFFF5F8FC),
     onSurface = Color(0xFF181C22),
     surfaceVariant = Color(0xFFE0E6F0),
-    onSurfaceVariant = Color(0xFF444B56),
+    onSurfaceVariant = Color(0xFF303B42),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFEFF4FA),
     surfaceContainer = Color(0xFFE8EFF7),
@@ -70,7 +103,7 @@ private val BlueTealDarkScheme = darkColorScheme(
     surface = Color(0xFF0F141B),
     onSurface = Color(0xFFE2E7F0),
     surfaceVariant = Color(0xFF3E4756),
-    onSurfaceVariant = Color(0xFFC1C9D6),
+    onSurfaceVariant = Color(0xFFCAD3DF),
     surfaceContainerLowest = Color(0xFF0B0F15),
     surfaceContainerLow = Color(0xFF161C24),
     surfaceContainer = Color(0xFF1B232D),
@@ -87,14 +120,27 @@ fun HerzChronikTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val useDynamic = themeMode == AppThemeMode.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
-        themeMode == AppThemeMode.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+        useDynamic -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         darkTheme -> BlueTealDarkScheme
         else -> BlueTealLightScheme
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    val cardColors = when {
+        useDynamic -> HerzChronikCardColors(
+            heroContainer = colorScheme.secondaryContainer.copy(alpha = if (darkTheme) 0.45f else 0.55f),
+            heroBorder = colorScheme.outlineVariant,
+            listCardContainer = colorScheme.surfaceContainerLowest,
+            listCardBorder = colorScheme.outlineVariant.copy(alpha = 0.5f),
+            settingsCardContainer = colorScheme.surfaceContainerLowest,
+            settingsCardBorder = colorScheme.outlineVariant.copy(alpha = 0.55f),
+        )
+        darkTheme -> BlueTealDarkCardColors
+        else -> BlueTealLightCardColors
+    }
+    CompositionLocalProvider(LocalHerzChronikCardColors provides cardColors) {
+        MaterialTheme(colorScheme = colorScheme, content = content)
+    }
 }
 
 fun loadThemeMode(context: Context): AppThemeMode =
