@@ -62,12 +62,16 @@ import androidx.compose.ui.unit.dp
 import de.herzchronik.R
 import de.herzchronik.data.AppLocale
 import de.herzchronik.data.BloodPressureClassifier
+import de.herzchronik.data.ChartAggregator
+import de.herzchronik.data.ChartGranularity
+import de.herzchronik.data.ChartPoint
 import de.herzchronik.data.Measurement
 import de.herzchronik.data.ReportStats
 import de.herzchronik.data.UserProfile
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -78,10 +82,13 @@ private enum class ChartRange(@StringRes val labelRes: Int, val days: Long?) {
     DAYS_7(R.string.chart_range_7d, 7),
     DAYS_30(R.string.chart_range_30d, 30),
     DAYS_90(R.string.chart_range_90d, 90),
+    YEAR_1(R.string.chart_range_1y, 365),
     ALL(R.string.chart_range_all, null),
 }
 
 private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
+private val fullDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val monthYearAxisFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/yy")
 
 private val ColorSystolic = Color(0xFFD32F2F)
 private val ColorDiastolic = Color(0xFF1976D2)
@@ -101,7 +108,7 @@ fun ChartScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var showPulse by remember { mutableStateOf(true) }
-    var selectedId by remember { mutableStateOf<Long?>(null) }
+    var selectedKey by remember { mutableStateOf<String?>(null) }
 
     val filtered = remember(measurements, range) {
         val now = System.currentTimeMillis()
@@ -111,12 +118,20 @@ fun ChartScreen(
             .sortedBy { it.measuredAt }
     }
 
-    val selected = remember(filtered, selectedId) {
-        filtered.firstOrNull { it.id == selectedId } ?: filtered.lastOrNull()
+    val aggregated = remember(filtered, range) {
+        ChartAggregator.aggregate(filtered, range.days)
+    }
+
+    val selected = remember(aggregated, selectedKey) {
+        aggregated.points.firstOrNull { it.key == selectedKey } ?: aggregated.points.lastOrNull()
     }
 
     val withWeight = remember(filtered) {
         filtered.filter { it.weightKg != null }
+    }
+
+    val weightPoints = remember(aggregated) {
+        aggregated.points.filter { it.weightKg != null }
     }
 
     Scaffold(
@@ -197,12 +212,43 @@ fun ChartScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    stringResource(R.string.chart_bp_title),
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(R.string.chart_bp_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = when (aggregated.granularity) {
+                                            ChartGranularity.INDIVIDUAL -> stringResource(
+                                                R.string.chart_granularity_individual,
+                                                aggregated.totalMeasurements,
+                                            )
+                                            ChartGranularity.DAILY -> stringResource(
+                                                R.string.chart_granularity_daily,
+                                                aggregated.points.size,
+                                                aggregated.totalMeasurements,
+                                            )
+                                            ChartGranularity.WEEKLY -> stringResource(
+                                                R.string.chart_granularity_weekly,
+                                                aggregated.points.size,
+                                                aggregated.totalMeasurements,
+                                            )
+                                            ChartGranularity.MONTHLY -> stringResource(
+                                                R.string.chart_granularity_monthly,
+                                                aggregated.points.size,
+                                                aggregated.totalMeasurements,
+                                            )
+                                            ChartGranularity.QUARTERLY -> stringResource(
+                                                R.string.chart_granularity_quarterly,
+                                                aggregated.points.size,
+                                                aggregated.totalMeasurements,
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 FilterChip(
                                     selected = showPulse,
                                     onClick = { showPulse = !showPulse },
@@ -220,15 +266,18 @@ fun ChartScreen(
                             }
 
                             BpLineChart(
-                                items = filtered,
+                                items = aggregated.points,
+                                granularity = aggregated.granularity,
                                 showPulse = showPulse,
-                                selectedId = selected?.id,
-                                onSelect = { selectedId = it.id },
+                                selectedKey = selected?.key,
+                                onSelect = { selectedKey = it.key },
                             )
 
-                            selected?.let { m ->
-                                val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
+                            selected?.let { p ->
+                                val assessment = BloodPressureClassifier.assess(p.systolic, p.diastolic, userProfile)
                                 val catColor = Color(assessment.category.colorHex)
+                                val isAggregated = aggregated.granularity != ChartGranularity.INDIVIDUAL
+                                val headerLabel = formatPointLabel(p, aggregated.granularity, locale)
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
@@ -243,7 +292,7 @@ fun ChartScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text(
-                                                formatMillis(m.measuredAt),
+                                                headerLabel,
                                                 modifier = Modifier.weight(1f),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,11 +304,16 @@ fun ChartScreen(
                                                 color = catColor,
                                             )
                                         }
+                                        val prefix = if (isAggregated) "Ø " else ""
                                         Text(
-                                            "${m.systolic}/${m.diastolic} mmHg" +
-                                                (m.pulse?.let { stringResource(R.string.main_pulse_bpm_inline, it) } ?: "") +
-                                                (m.weightKg?.let { " · ${String.format(locale, "%.1f kg", it)}" } ?: "") +
-                                                if (m.medicationTaken) stringResource(R.string.main_med_taken_short) else "",
+                                            "$prefix${p.systolic}/${p.diastolic} mmHg" +
+                                                (p.pulse?.let { stringResource(R.string.main_pulse_bpm_inline, it) } ?: "") +
+                                                (p.weightKg?.let { " · ${String.format(locale, "%.1f kg", it)}" } ?: "") +
+                                                if (!isAggregated && p.medicationTaken) {
+                                                    stringResource(R.string.main_med_taken_short)
+                                                } else {
+                                                    ""
+                                                },
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -332,10 +386,11 @@ fun ChartScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 WeightLineChart(
-                                    items = withWeight,
+                                    items = weightPoints,
+                                    granularity = aggregated.granularity,
                                     locale = locale,
-                                    selectedId = selected?.id,
-                                    onSelect = { selectedId = it.id },
+                                    selectedKey = selected?.key,
+                                    onSelect = { selectedKey = it.key },
                                 )
                                 val weights = withWeight.mapNotNull { it.weightKg }
                                 val avgW = weights.average()
@@ -405,11 +460,55 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
+private fun formatPointLabel(
+    point: ChartPoint,
+    granularity: ChartGranularity,
+    locale: Locale,
+): String {
+    val base = when (granularity) {
+        ChartGranularity.INDIVIDUAL -> return formatMillis(point.timestampMillis)
+        ChartGranularity.DAILY -> point.bucketStartDate.format(fullDateFmt)
+        ChartGranularity.WEEKLY -> {
+            val wn = point.bucketStartDate.get(WeekFields.ISO.weekOfWeekBasedYear())
+            stringResource(
+                R.string.chart_bucket_week,
+                wn,
+                point.bucketStartDate.format(shortDateFmt),
+                point.bucketEndDate.format(fullDateFmt),
+            )
+        }
+        ChartGranularity.MONTHLY -> {
+            val fmt = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+            point.bucketStartDate.format(fmt).replaceFirstChar { it.titlecase(locale) }
+        }
+        ChartGranularity.QUARTERLY -> {
+            val q = (point.bucketStartDate.monthValue - 1) / 3 + 1
+            stringResource(R.string.chart_bucket_quarter, q, point.bucketStartDate.year)
+        }
+    }
+    return if (point.count > 1) {
+        "$base · ${stringResource(R.string.chart_bucket_count, point.count)}"
+    } else {
+        base
+    }
+}
+
+private fun formatAxisLabel(
+    point: ChartPoint,
+    granularity: ChartGranularity,
+    zone: ZoneId,
+): String = when (granularity) {
+    ChartGranularity.MONTHLY, ChartGranularity.QUARTERLY -> point.bucketStartDate.format(monthYearAxisFmt)
+    else -> Instant.ofEpochMilli(point.timestampMillis).atZone(zone).format(shortDateFmt)
+}
+
+@Composable
 private fun BpLineChart(
-    items: List<Measurement>,
+    items: List<ChartPoint>,
+    granularity: ChartGranularity,
     showPulse: Boolean,
-    selectedId: Long?,
-    onSelect: (Measurement) -> Unit,
+    selectedKey: String?,
+    onSelect: (ChartPoint) -> Unit,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
@@ -489,7 +588,7 @@ private fun BpLineChart(
             }
         }
 
-        val selIdx = items.indexOfFirst { it.id == selectedId }
+        val selIdx = items.indexOfFirst { it.key == selectedKey }
         if (selIdx >= 0) {
             val sx = xForIndex(selIdx, items.size, leftPad, plotW)
             drawLine(
@@ -539,13 +638,13 @@ private fun BpLineChart(
                 )
             }
             pts.forEach { (idx, pt) ->
-                val isSelected = items[idx].id == selectedId
+                val isSelected = items[idx].key == selectedKey
                 if (isSelected) {
                     drawCircle(color = color.copy(alpha = 0.25f), radius = 9.dp.toPx(), center = pt)
                 }
                 drawCircle(
                     color = color,
-                    radius = if (isSelected) 5.dp.toPx() else 3.5.dp.toPx(),
+                    radius = if (isSelected) 5.dp.toPx() else if (items.size > 24) 2.5.dp.toPx() else 3.5.dp.toPx(),
                     center = pt,
                 )
             }
@@ -561,7 +660,7 @@ private fun BpLineChart(
             else -> listOf(0, items.size / 2, items.lastIndex)
         }
         labelIndices.distinct().forEach { idx ->
-            val label = Instant.ofEpochMilli(items[idx].measuredAt).atZone(zone).format(shortDateFmt)
+            val label = formatAxisLabel(items[idx], granularity, zone)
             val measured = textMeasurer.measure(label, labelStyle)
             val x = xForIndex(idx, items.size, leftPad, plotW)
             val drawX = (x - measured.size.width / 2f)
@@ -573,10 +672,11 @@ private fun BpLineChart(
 
 @Composable
 private fun WeightLineChart(
-    items: List<Measurement>,
+    items: List<ChartPoint>,
+    granularity: ChartGranularity,
     locale: Locale,
-    selectedId: Long?,
-    onSelect: (Measurement) -> Unit,
+    selectedKey: String?,
+    onSelect: (ChartPoint) -> Unit,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
@@ -635,7 +735,7 @@ private fun WeightLineChart(
             )
         }
 
-        val selIdx = items.indexOfFirst { it.id == selectedId }
+        val selIdx = items.indexOfFirst { it.key == selectedKey }
         if (selIdx >= 0) {
             val sx = xForIndex(selIdx, items.size, leftPad, plotW)
             drawLine(
@@ -676,13 +776,13 @@ private fun WeightLineChart(
             )
         }
         pts.forEach { (idx, pt) ->
-            val isSelected = items[idx].id == selectedId
+            val isSelected = items[idx].key == selectedKey
             if (isSelected) {
                 drawCircle(color = ColorWeight.copy(alpha = 0.25f), radius = 9.dp.toPx(), center = pt)
             }
             drawCircle(
                 color = ColorWeight,
-                radius = if (isSelected) 5.dp.toPx() else 3.5.dp.toPx(),
+                radius = if (isSelected) 5.dp.toPx() else if (items.size > 24) 2.5.dp.toPx() else 3.5.dp.toPx(),
                 center = pt,
             )
         }
@@ -693,7 +793,7 @@ private fun WeightLineChart(
             else -> listOf(0, items.size / 2, items.lastIndex)
         }
         labelIndices.distinct().forEach { idx ->
-            val label = Instant.ofEpochMilli(items[idx].measuredAt).atZone(zone).format(shortDateFmt)
+            val label = formatAxisLabel(items[idx], granularity, zone)
             val measured = textMeasurer.measure(label, labelStyle)
             val x = xForIndex(idx, items.size, leftPad, plotW)
             val drawX = (x - measured.size.width / 2f)
