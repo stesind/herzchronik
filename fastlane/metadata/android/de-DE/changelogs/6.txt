@@ -1,0 +1,4 @@
+v1.2.2:
+• Flüssigeres Scrollen bei langen Messwertlisten (Single-Pass-Layout, vorausberechnete Listenzeilen und LazyColumn-contentType-Recycling)
+• Merkt sich den letzten Zustand der Checkbox „Medikament eingenommen“ für neue Bluetooth- und manuelle Messungen
+• Blendet HTML-Screenshot-Tags der README im In-App-Viewer sauber aus

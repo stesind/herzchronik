@@ -1,0 +1,4 @@
+v1.2.2:
+• Smoother scrolling for long measurement lists (single-pass card layout, precomputed list rows, and LazyColumn contentType recycling)
+• Remembers the last "Medication taken" checkbox state for new Bluetooth and manual measurements
+• Cleanly hides README screenshot HTML tags inside the in-app README viewer
