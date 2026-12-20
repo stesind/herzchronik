@@ -21,12 +21,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +66,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +76,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -113,6 +114,39 @@ private val dayHeaderFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM
 private val timeOnlyFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 private enum class AppScreen { MAIN, CHART, SETTINGS, README, PRIVACY, IMPRINT, LICENSE }
+
+@Immutable
+private sealed interface FeedItem {
+    val key: Any
+    val contentType: String
+
+    @Immutable
+    data class DayHeader(
+        val date: LocalDate,
+        val isToday: Boolean,
+        val isYesterday: Boolean,
+        val formattedDate: String,
+    ) : FeedItem {
+        override val key: String = "day_$date"
+        override val contentType: String = "day_header"
+    }
+
+    @Immutable
+    data class MeasurementRow(
+        val id: Long,
+        val bpText: String,
+        val pulse: Int?,
+        val timeAndWeight: String,
+        val medicationTaken: Boolean,
+        val note: String?,
+        val syncedToHc: Boolean,
+        val category: BpCategory,
+        val accentColor: Color,
+    ) : FeedItem {
+        override val key: Long = id
+        override val contentType: String = "measurement"
+    }
+}
 
 private val blePermissions: Array<String> =
     if (Build.VERSION.SDK_INT >= 31) {
@@ -419,9 +453,44 @@ fun MainScreen(
             val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
-            val grouped = remember(measurements) {
-                measurements.groupBy { m -> Instant.ofEpochMilli(m.measuredAt).atZone(zone).toLocalDate() }
+            val feedItems = remember(measurements, userProfile, locale, today) {
+                val yesterday = today.minusDays(1)
+                val result = ArrayList<FeedItem>(measurements.size + 16)
+                var currentDate: LocalDate? = null
+                for (m in measurements) {
+                    val zdt = Instant.ofEpochMilli(m.measuredAt).atZone(zone)
+                    val date = zdt.toLocalDate()
+                    if (date != currentDate) {
+                        currentDate = date
+                        result += FeedItem.DayHeader(
+                            date = date,
+                            isToday = date == today,
+                            isYesterday = date == yesterday,
+                            formattedDate = date.format(dayHeaderFmt),
+                        )
+                    }
+                    val category = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile).category
+                    val timeStr = zdt.format(timeOnlyFmt)
+                    val timeAndWeight = m.weightKg?.let { "$timeStr · ${formatWeight(it, locale)}" } ?: timeStr
+                    result += FeedItem.MeasurementRow(
+                        id = m.id,
+                        bpText = "${m.systolic}/${m.diastolic}",
+                        pulse = m.pulse,
+                        timeAndWeight = timeAndWeight,
+                        medicationTaken = m.medicationTaken,
+                        note = m.note,
+                        syncedToHc = m.syncedToHc,
+                        category = category,
+                        accentColor = Color(category.colorHex),
+                    )
+                }
+                result
             }
+            val cardColors = LocalHerzChronikCardColors.current
+            val listCardBorder = remember(cardColors.listCardBorder) {
+                cardColors.listCardBorder?.let { BorderStroke(1.dp, it) }
+            }
+            val onSelectMeasurement: (Long) -> Unit = remember { { id -> editMeasurementId = id } }
             val hasActiveReminder = reminders.morningEnabled || reminders.eveningEnabled
 
             Scaffold(
@@ -592,7 +661,7 @@ fun MainScreen(
                             latest.diastolic,
                             userProfile,
                         )
-                        item(key = "hero_latest") {
+                        item(key = "hero_latest", contentType = "hero_latest") {
                             val cardColors = LocalHerzChronikCardColors.current
                             val heroBg = cardColors.heroContainer
                             val heroBorder = cardColors.heroBorder
@@ -726,7 +795,7 @@ fun MainScreen(
                     }
 
                     // ---------- Kompakte Status-Karte (Gerät + Health Connect) ----------
-                    item(key = "status_strip") {
+                    item(key = "status_strip", contentType = "status_strip") {
                         val syncedTypes = buildList {
                             if (writeBp) add(stringResource(R.string.main_hc_type_bp))
                             if (writePulse) add(stringResource(R.string.main_hc_type_pulse))
@@ -856,7 +925,7 @@ fun MainScreen(
                     if (pending.isNotEmpty()) {
                         val selectedCount = pending.count { it.selected }
                         val allSelected = selectedCount == pending.size
-                        item(key = "pending_table") {
+                        item(key = "pending_table", contentType = "pending_table") {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
@@ -992,7 +1061,7 @@ fun MainScreen(
                     }
 
                     // ---------- Gespeicherte Messungen (gruppiert nach Tagen) ----------
-                    item(key = "saved_header") {
+                    item(key = "saved_header", contentType = "saved_header") {
                         Text(
                             stringResource(R.string.main_saved_measurements, measurements.size),
                             style = MaterialTheme.typography.titleMedium,
@@ -1001,8 +1070,8 @@ fun MainScreen(
                         )
                     }
 
-                    if (measurements.isEmpty()) {
-                        item(key = "empty_measurements") {
+                    if (feedItems.isEmpty()) {
+                        item(key = "empty_measurements", contentType = "empty") {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
@@ -1017,31 +1086,34 @@ fun MainScreen(
                             }
                         }
                     } else {
-                        grouped.forEach { (date, dayItems) ->
-                            item(key = "day_$date") {
-                                val dayLabel = when (date) {
-                                    today -> stringResource(R.string.main_day_today)
-                                    today.minusDays(1) -> stringResource(R.string.main_day_yesterday)
-                                    else -> date.format(dayHeaderFmt)
+                        items(
+                            items = feedItems,
+                            key = { it.key },
+                            contentType = { it.contentType },
+                        ) { entry ->
+                            when (entry) {
+                                is FeedItem.DayHeader -> {
+                                    val dayLabel = when {
+                                        entry.isToday -> stringResource(R.string.main_day_today)
+                                        entry.isYesterday -> stringResource(R.string.main_day_yesterday)
+                                        else -> entry.formattedDate
+                                    }
+                                    Text(
+                                        dayLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp, start = 2.dp),
+                                    )
                                 }
-                                Text(
-                                    dayLabel,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp, start = 2.dp),
-                                )
-                            }
-                            items(dayItems, key = { it.id }) { m ->
-                                val assessment = BloodPressureClassifier.assess(m.systolic, m.diastolic, userProfile)
-                                val timeStr = Instant.ofEpochMilli(m.measuredAt).atZone(zone).format(timeOnlyFmt)
-                                MeasurementRowCard(
-                                    measurement = m,
-                                    assessment = assessment,
-                                    timeStr = timeStr,
-                                    locale = locale,
-                                    onClick = { editMeasurementId = m.id },
-                                )
+                                is FeedItem.MeasurementRow -> {
+                                    MeasurementRowCard(
+                                        item = entry,
+                                        containerColor = cardColors.listCardContainer,
+                                        border = listCardBorder,
+                                        onSelect = onSelectMeasurement,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1381,87 +1453,79 @@ fun MainScreen(
 
 @Composable
 private fun MeasurementRowCard(
-    measurement: Measurement,
-    assessment: BpAssessment,
-    timeStr: String,
-    locale: Locale,
-    onClick: () -> Unit,
+    item: FeedItem.MeasurementRow,
+    containerColor: Color,
+    border: BorderStroke?,
+    onSelect: (Long) -> Unit,
 ) {
-    val accent = Color(assessment.category.colorHex)
-    val cardColors = LocalHerzChronikCardColors.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable { onSelect(item.id) },
         shape = RoundedCornerShape(14.dp),
-        color = cardColors.listCardContainer,
-        border = cardColors.listCardBorder?.let { BorderStroke(1.dp, it) },
+        color = containerColor,
+        border = border,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+                .drawBehind {
+                    drawRect(
+                        color = item.accentColor,
+                        size = Size(5.dp.toPx(), size.height),
+                    )
+                }
+                .padding(start = 17.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(accent),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${measurement.systolic}/${measurement.diastolic}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "mmHg",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        measurement.pulse?.let { p ->
-                            Text(
-                                stringResource(R.string.main_pulse_inline, p),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        timeStr +
-                            (measurement.weightKg?.let { " · ${formatWeight(it, locale)}" } ?: "") +
-                            if (measurement.medicationTaken) stringResource(R.string.main_med_taken_short) else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        item.bpText,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                    measurement.note?.let { n ->
-                        Text(
-                            n,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    BpIndicatorPill(assessment, fullLabel = false)
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        stringResource(if (measurement.syncedToHc) R.string.main_synced_hc else R.string.main_pending_hc),
+                        "mmHg",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    item.pulse?.let { p ->
+                        Text(
+                            stringResource(R.string.main_pulse_inline, p),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Text(
+                    if (item.medicationTaken) {
+                        item.timeAndWeight + stringResource(R.string.main_med_taken_short)
+                    } else {
+                        item.timeAndWeight
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                item.note?.let { n ->
+                    Text(
+                        n,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                BpCategoryPill(item.category, fullLabel = false)
+                Text(
+                    stringResource(if (item.syncedToHc) R.string.main_synced_hc else R.string.main_pending_hc),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -1474,8 +1538,13 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun BpIndicatorPill(assessment: BpAssessment, fullLabel: Boolean) {
-    val color = Color(assessment.category.colorHex)
+private fun BpIndicatorPill(assessment: BpAssessment, fullLabel: Boolean = true) {
+    BpCategoryPill(assessment.category, fullLabel)
+}
+
+@Composable
+private fun BpCategoryPill(category: BpCategory, fullLabel: Boolean) {
+    val color = Color(category.colorHex)
     Surface(
         shape = RoundedCornerShape(50),
         color = color.copy(alpha = 0.14f),
@@ -1494,7 +1563,7 @@ private fun BpIndicatorPill(assessment: BpAssessment, fullLabel: Boolean) {
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(
-                    if (fullLabel) assessment.category.labelRes else assessment.category.shortLabelRes,
+                    if (fullLabel) category.labelRes else category.shortLabelRes,
                 ),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
