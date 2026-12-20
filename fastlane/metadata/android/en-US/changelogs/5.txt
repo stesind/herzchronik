@@ -1,0 +1,2 @@
+v1.2.1:
+• Added dedicated notifications when readings are received from a Bluetooth monitor, synced to or imported from Android Health Connect, and when manual or automatic backups are written or restored

@@ -1,0 +1,2 @@
+v1.2.1:
+• Benachrichtigungen für empfangene Bluetooth-Messungen, Health-Connect-Sync/-Import sowie geschriebene und wiederhergestellte Backups hinzugefügt
