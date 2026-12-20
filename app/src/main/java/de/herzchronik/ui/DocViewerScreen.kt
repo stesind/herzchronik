@@ -303,6 +303,9 @@ private fun parseMarkdown(markdown: String): List<MarkdownBlock> {
                 while (i < lines.size && !lines[i].contains("-->")) i++
                 if (i < lines.size) i++
             }
+            // HTML-/Bild-Blöcke (z. B. GitHub-README-Screenshots) im In-App-Viewer ausblenden
+            trimmed.startsWith("<p") || trimmed.startsWith("<img") || trimmed.startsWith("</p") ||
+                trimmed.startsWith("![") -> i++
             // Sprach-Umschalter-Zeile aus dem GitHub-Dokument ausblenden (App wählt Sprache automatisch)
             trimmed.contains(" | ") &&
                 (trimmed.contains("README.") || trimmed.contains("PRIVACY.") || trimmed.contains("IMPRINT.")) -> i++
@@ -338,7 +341,11 @@ private fun parseMarkdown(markdown: String): List<MarkdownBlock> {
                 val paraLines = mutableListOf<String>()
                 while (i < lines.size) {
                     val t = lines[i].trim()
-                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("- ") || t.startsWith("```") || t.startsWith("<!--")) break
+                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("- ") ||
+                        t.startsWith("```") || t.startsWith("<!--") ||
+                        t.startsWith("<p") || t.startsWith("<img") ||
+                        t.startsWith("</p") || t.startsWith("![")
+                    ) break
                     paraLines.add(t)
                     i++
                 }

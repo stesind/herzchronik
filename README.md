@@ -4,6 +4,14 @@
 
 Android app (Kotlin, Jetpack Compose) for automatically importing blood pressure readings via Bluetooth LE (e.g., Medisana / Transtek `1490BS`), storing and analyzing them locally, syncing with **Android Health Connect**, and exporting **PDF doctor reports** and **CSV** files.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="18%" alt="Main screen with latest measurement" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="18%" alt="Blood pressure, pulse and weight charts" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="18%" alt="Measurement details and classification" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="18%" alt="Appearance, language and profile settings" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="18%" alt="Encrypted backup, SAF auto-backup and reminders" />
+</p>
+
 ## Features
 
 - **Bluetooth LE & Background Service**

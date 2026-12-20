@@ -4,6 +4,14 @@
 
 Android-App (Kotlin, Jetpack Compose) zum automatischen Einlesen von Blutdruckmessungen per Bluetooth LE (z. B. Medisana / Transtek `1490BS`), zur lokalen Speicherung, Auswertung, Synchronisation mit **Android Health Connect** sowie zum Export als **PDF-Arztbericht** und **CSV**.
 
+<p align="center">
+  <img src="fastlane/metadata/android/de-DE/images/phoneScreenshots/1.png" width="18%" alt="Startansicht mit aktueller Messung" />
+  <img src="fastlane/metadata/android/de-DE/images/phoneScreenshots/2.png" width="18%" alt="Blutdruck-, Puls- und Gewichtsdiagramm" />
+  <img src="fastlane/metadata/android/de-DE/images/phoneScreenshots/3.png" width="18%" alt="Messwert-Details und Einordnung" />
+  <img src="fastlane/metadata/android/de-DE/images/phoneScreenshots/4.png" width="18%" alt="Darstellung, Sprache und persönliche Daten" />
+  <img src="fastlane/metadata/android/de-DE/images/phoneScreenshots/5.png" width="18%" alt="Verschlüsseltes Backup, SAF-Auto-Backup und Erinnerungen" />
+</p>
+
 ## Funktionen
 
 - **Bluetooth LE & Hintergrunddienst**
