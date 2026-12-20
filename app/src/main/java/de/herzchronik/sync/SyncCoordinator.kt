@@ -142,7 +142,7 @@ class SyncCoordinator(private val app: HerzChronikApp) {
                 source = "aktuell",
                 weightKg = currentWeight,
                 medication = currentMedication,
-                medicationTaken = false,
+                medicationTaken = currentMedication != null && profile.medicationTakenDefault,
             ),
         )
         val olderSuffix = if (stagedOlder > 0) str(R.string.msg_older_waiting, stagedOlder) else ""
@@ -237,6 +237,7 @@ class SyncCoordinator(private val app: HerzChronikApp) {
     suspend fun commitPending(): String {
         val items = _pendingOlder.value.filter { it.selected }
         if (items.isEmpty()) return str(R.string.msg_no_selection)
+        val medTakenDefault = app.userProfile.profile.value.medicationTakenDefault
         val ids = dao.insertAll(
             items.map {
                 it.raw.toEntity(
@@ -244,7 +245,7 @@ class SyncCoordinator(private val app: HerzChronikApp) {
                     source = "historie",
                     weightKg = it.weightKg,
                     medication = it.medication,
-                    medicationTaken = false,
+                    medicationTaken = it.medication != null && medTakenDefault,
                 )
             },
         )

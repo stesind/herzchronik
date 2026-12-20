@@ -38,6 +38,7 @@ data class UserProfile(
     val gender: Gender = Gender.UNSPECIFIED,
     val weightKg: Float? = null,
     val medication: String = "",
+    val medicationTakenDefault: Boolean = false,
 ) {
     fun ageYears(today: LocalDate = LocalDate.now()): Int? {
         val bd = birthDate ?: return null
@@ -83,13 +84,26 @@ class UserProfileStore(context: Context) {
         _profile.value = _profile.value.copy(medication = medication)
     }
 
+    fun setMedicationTakenDefault(taken: Boolean) {
+        prefs.edit().putBoolean(KEY_MEDICATION_TAKEN_DEFAULT, taken).apply()
+        _profile.value = _profile.value.copy(medicationTakenDefault = taken)
+    }
+
     private fun read(): UserProfile {
         val name = prefs.getString(KEY_NAME, "").orEmpty()
         val bd = prefs.getString(KEY_BIRTH_DATE, null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val gender = Gender.fromKey(prefs.getString(KEY_GENDER, null))
         val weight = if (prefs.contains(KEY_WEIGHT_KG)) prefs.getFloat(KEY_WEIGHT_KG, -1f).takeIf { it > 0f } else null
         val medication = prefs.getString(KEY_MEDICATION, "").orEmpty()
-        return UserProfile(name = name, birthDate = bd, gender = gender, weightKg = weight, medication = medication)
+        val medTakenDefault = prefs.getBoolean(KEY_MEDICATION_TAKEN_DEFAULT, false)
+        return UserProfile(
+            name = name,
+            birthDate = bd,
+            gender = gender,
+            weightKg = weight,
+            medication = medication,
+            medicationTakenDefault = medTakenDefault,
+        )
     }
 
     private companion object {
@@ -98,5 +112,6 @@ class UserProfileStore(context: Context) {
         const val KEY_GENDER = "profile_gender"
         const val KEY_WEIGHT_KG = "profile_weight_kg"
         const val KEY_MEDICATION = "profile_medication"
+        const val KEY_MEDICATION_TAKEN_DEFAULT = "profile_medication_taken_default"
     }
 }

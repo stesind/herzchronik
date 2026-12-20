@@ -311,6 +311,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     updatedAt = System.currentTimeMillis(),
                 ),
             )
+            herzChronikApp.userProfile.setMedicationTakenDefault(taken)
             autoBackup.scheduleBackup()
         }
     }
@@ -357,6 +358,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dao.insert(entity)
             if (roundedWeight != null) {
                 herzChronikApp.userProfile.setWeightKg(roundedWeight)
+            }
+            if (med != null) {
+                herzChronikApp.userProfile.setMedicationTakenDefault(medicationTaken)
             }
             autoBackup.scheduleBackup()
             val label = "$systolic/$diastolic"

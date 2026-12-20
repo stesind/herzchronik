@@ -20,6 +20,7 @@ class BackupCodecAndCryptoTest {
             gender = Gender.MALE,
             weightKg = 75.4f,
             medication = "Ramipril 5 mg",
+            medicationTakenDefault = true,
         ),
         settings = BackupSettings(
             autoScan = true,

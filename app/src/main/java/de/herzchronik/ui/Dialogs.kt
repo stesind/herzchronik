@@ -148,6 +148,7 @@ fun DateTimeDialog(
 fun ManualMeasurementDialog(
     defaultWeightKg: Float?,
     medication: String?,
+    defaultMedicationTaken: Boolean = false,
     onConfirm: (
         systolic: Int,
         diastolic: Int,
@@ -169,7 +170,7 @@ fun ManualMeasurementDialog(
         )
     }
     var measuredAt by remember { mutableStateOf(System.currentTimeMillis()) }
-    var medTaken by remember { mutableStateOf(false) }
+    var medTaken by remember { mutableStateOf(medication != null && defaultMedicationTaken) }
     var noteText by remember { mutableStateOf("") }
     var showTimeDialog by remember { mutableStateOf(false) }
 

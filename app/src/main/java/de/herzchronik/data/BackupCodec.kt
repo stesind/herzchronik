@@ -46,6 +46,7 @@ object BackupCodec {
             "gender" to payload.profile.gender.key,
             "weightKg" to payload.profile.weightKg?.let { roundWeightTenths(it).toDouble() },
             "medication" to payload.profile.medication,
+            "medicationTakenDefault" to payload.profile.medicationTakenDefault,
         )
         val remindersMap = linkedMapOf<String, Any?>(
             "morningEnabled" to payload.settings.reminders.morningEnabled,
@@ -144,6 +145,7 @@ object BackupCodec {
             gender = Gender.fromKey(profileObj?.str("gender")),
             weightKg = profileObj?.float("weightKg")?.takeIf { it in 20f..350f }?.let(::roundWeightTenths),
             medication = profileObj?.str("medication").orEmpty(),
+            medicationTakenDefault = profileObj?.bool("medicationTakenDefault") ?: false,
         )
 
         val settingsObj = root.obj("settings")

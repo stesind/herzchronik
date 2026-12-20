@@ -1323,6 +1323,7 @@ fun MainScreen(
         ManualMeasurementDialog(
             defaultWeightKg = userProfile.weightKg,
             medication = userProfile.medication.trim().takeIf { it.isNotEmpty() },
+            defaultMedicationTaken = userProfile.medicationTakenDefault,
             onConfirm = { sys, dia, pulse, at, weight, medTaken, note ->
                 vm.addManualMeasurement(sys, dia, pulse, at, weight, medTaken, note)
                 showManualDialog = false

@@ -100,6 +100,7 @@ class AutoBackupManager(private val app: HerzChronikApp) {
             app.userProfile.setGender(payload.profile.gender)
             app.userProfile.setWeightKg(payload.profile.weightKg)
             app.userProfile.setMedication(payload.profile.medication)
+            app.userProfile.setMedicationTakenDefault(payload.profile.medicationTakenDefault)
 
             prefs.edit()
                 .putBoolean("auto_scan", payload.settings.autoScan)
