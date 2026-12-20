@@ -40,8 +40,9 @@ Alle Messungen und Einstellungen werden ausschließlich lokal auf dem Gerät ges
 
 ## Installation
 
-- **Direkter APK-Download:** Lade die aktuelle `HerzChronik-v*.apk` unter [GitHub Releases](https://github.com/stesind/herzchronik/releases) herunter.
+- **F-Droid-Repository (automatische Updates):** Öffne [stesind.github.io/herzchronik](https://stesind.github.io/herzchronik/), um das offizielle HerzChronik-F-Droid-Repository per QR-Code oder einem Tipp in **F-Droid**, **Droid-ify** oder **Neo Store** hinzuzufügen.
 - **Automatische Updates mit Obtainium:** Füge in [Obtainium](https://github.com/ImranR98/Obtainium) einfach `https://github.com/stesind/herzchronik` als neue App hinzu, um HerzChronik direkt aus den GitHub Releases zu installieren und automatisch aktuell zu halten.
+- **Direkter APK-Download:** Lade die aktuelle `HerzChronik-v*.apk` unter [GitHub Releases](https://github.com/stesind/herzchronik/releases) herunter.
 
 ## Projekt bauen & testen
 

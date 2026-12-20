@@ -40,8 +40,9 @@ All measurements and settings are stored strictly locally on the device (`herzch
 
 ## Installation
 
-- **Direct APK download:** Download the latest `HerzChronik-v*.apk` from [GitHub Releases](https://github.com/stesind/herzchronik/releases).
+- **F-Droid repository (automatic updates):** Open [stesind.github.io/herzchronik](https://stesind.github.io/herzchronik/) to add HerzChronik’s official F-Droid repository via QR code or one tap in **F-Droid**, **Droid-ify**, or **Neo Store**.
 - **Automatic updates via Obtainium:** Add `https://github.com/stesind/herzchronik` in [Obtainium](https://github.com/ImranR98/Obtainium) to install HerzChronik and receive automatic updates directly from GitHub Releases.
+- **Direct APK download:** Download the latest `HerzChronik-v*.apk` from [GitHub Releases](https://github.com/stesind/herzchronik/releases).
 
 ## Build & Test
 

@@ -1,0 +1,166 @@
+name: Publish F-Droid Repo
+
+on:
+  workflow_run:
+    workflows: ["Build & Release APK"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-fdroid"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (keytool / jarsigner)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install fdroidserver and qrcode in venv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fdroid-venv"
+          "$RUNNER_TEMP/fdroid-venv/bin/pip" install --upgrade pip
+          "$RUNNER_TEMP/fdroid-venv/bin/pip" install fdroidserver "qrcode[pil]"
+
+      - name: Decode repo signing keystore
+        id: keystore
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_STORE_PASSWORD: ${{ secrets.FDROID_STORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$FDROID_KEYSTORE_BASE64" ]; then
+            B64="$FDROID_KEYSTORE_BASE64"
+            ALIAS="$FDROID_KEY_ALIAS"
+            MODE="dedicated"
+          elif [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            B64="$SIGNING_KEYSTORE_BASE64"
+            ALIAS="$SIGNING_KEY_ALIAS"
+            MODE="signing"
+          else
+            echo "::error::Neither FDROID_KEYSTORE_BASE64 nor SIGNING_KEYSTORE_BASE64 is configured."
+            exit 1
+          fi
+          printf '%s' "$B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/fdroid-repo.jks"
+          chmod 600 "$RUNNER_TEMP/fdroid-repo.jks"
+          echo "path=$RUNNER_TEMP/fdroid-repo.jks" >> "$GITHUB_OUTPUT"
+          echo "alias=$ALIAS" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Download signed release APKs from GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          WORK="$RUNNER_TEMP/fdroid-work"
+          mkdir -p "$WORK/repo" "$WORK/metadata/de.herzchronik"
+          cp fdroid/metadata/de.herzchronik.yml "$WORK/metadata/"
+          cp -r fastlane/metadata/android/* "$WORK/metadata/de.herzchronik/"
+          cp fastlane/metadata/android/en-US/images/icon.png "$WORK/icon.png"
+
+          python3 - "$WORK/repo" <<'PY'
+          import json, os, pathlib, subprocess, sys
+
+          out_dir = pathlib.Path(sys.argv[1])
+          repo = os.environ["GITHUB_REPOSITORY"]
+          raw = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/releases?per_page=30"],
+              text=True,
+          )
+          releases = json.loads(raw)
+          count = 0
+          for rel in releases:
+              if rel.get("draft"):
+                  continue
+              tag = rel.get("tag_name")
+              for asset in rel.get("assets", []):
+                  name = asset.get("name", "")
+                  if not name.endswith(".apk") or name.endswith("-unsigned.apk"):
+                      continue
+                  print(f"Downloading {name} from {tag}...")
+                  subprocess.check_call(
+                      ["gh", "release", "download", tag, "--pattern", name, "--dir", str(out_dir), "--clobber"]
+                  )
+                  count += 1
+          if count == 0:
+              sys.exit("No signed release APKs found in GitHub Releases.")
+          print(f"Downloaded {count} signed APK(s).")
+          PY
+
+      - name: Build and sign F-Droid repository index
+        env:
+          FDROID_STORE_PASS: ${{ steps.keystore.outputs.mode == 'dedicated' && secrets.FDROID_STORE_PASSWORD || secrets.SIGNING_STORE_PASSWORD }}
+          FDROID_KEY_PASS: ${{ steps.keystore.outputs.mode == 'dedicated' && secrets.FDROID_KEY_PASSWORD || secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          WORK="$RUNNER_TEMP/fdroid-work"
+          OWNER="${GITHUB_REPOSITORY_OWNER}"
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          REPO_URL="https://${OWNER}.github.io/${REPO_NAME}/repo"
+
+          "$RUNNER_TEMP/fdroid-venv/bin/python" .github/scripts/build_fdroid_site.py write-config \
+            --output "$WORK/config.yml" \
+            --repo-url "$REPO_URL" \
+            --repo-name "HerzChronik F-Droid Repo" \
+            --repo-description "Offizielles F-Droid-Repository für HerzChronik – datenschutzfreundliches Bluetooth-LE-Blutdrucktagebuch für Android." \
+            --sdk-path "${ANDROID_HOME:-/usr/local/lib/android/sdk}" \
+            --keystore "${{ steps.keystore.outputs.path }}" \
+            --alias "${{ steps.keystore.outputs.alias }}"
+
+          (
+            cd "$WORK"
+            "$RUNNER_TEMP/fdroid-venv/bin/fdroid" update --use-date-from-apk --verbose
+          )
+
+          SITE="$RUNNER_TEMP/fdroid-site"
+          mkdir -p "$SITE"
+          cp -r "$WORK/repo" "$SITE/repo"
+          cp fastlane/metadata/android/en-US/images/icon.png "$SITE/icon.png"
+
+          "$RUNNER_TEMP/fdroid-venv/bin/python" .github/scripts/build_fdroid_site.py render-site \
+            --site-dir "$SITE" \
+            --repo-url "$REPO_URL" \
+            --github-url "https://github.com/${GITHUB_REPOSITORY}" \
+            --keystore "${{ steps.keystore.outputs.path }}" \
+            --alias "${{ steps.keystore.outputs.alias }}"
+
+      - name: Clean up temporary keystore and config
+        if: always()
+        run: rm -f "$RUNNER_TEMP/fdroid-repo.jks" "$RUNNER_TEMP/fdroid-work/config.yml"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/fdroid-site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
