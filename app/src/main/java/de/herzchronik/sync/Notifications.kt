@@ -27,6 +27,9 @@ object Notifications {
     private const val ID_NEW_DEVICE = 2
     private const val ID_RESULT = 3
     private const val ID_REMINDER = 4
+    private const val ID_HC_SYNC = 5
+    private const val ID_HC_IMPORT = 6
+    private const val ID_BACKUP = 7
 
     const val ACTION_ADD = "de.herzchronik.action.ADD_DEVICE"
     const val ACTION_IGNORE = "de.herzchronik.action.IGNORE_DEVICE"
@@ -151,20 +154,39 @@ object Notifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    // ---------- Ergebnis ----------
+    // ---------- Ergebnisse & Ereignisse ----------
 
     fun showResult(context: Context, text: String) {
-        if (!canPost(context)) return
         val ctx = AppLocale.wrap(context)
+        postEvent(context, ID_RESULT, ctx.getString(R.string.notif_event_ble_title), text)
+    }
+
+    fun showHcSync(context: Context, text: String) {
+        val ctx = AppLocale.wrap(context)
+        postEvent(context, ID_HC_SYNC, ctx.getString(R.string.notif_event_hc_sync_title), text)
+    }
+
+    fun showHcImport(context: Context, text: String) {
+        val ctx = AppLocale.wrap(context)
+        postEvent(context, ID_HC_IMPORT, ctx.getString(R.string.notif_event_hc_import_title), text)
+    }
+
+    fun showBackup(context: Context, text: String) {
+        val ctx = AppLocale.wrap(context)
+        postEvent(context, ID_BACKUP, ctx.getString(R.string.notif_event_backup_title), text)
+    }
+
+    private fun postEvent(context: Context, id: Int, title: String, text: String) {
+        if (!canPost(context)) return
         val notification = NotificationCompat.Builder(context, CH_RESULT)
             .setSmallIcon(ICON)
-            .setContentTitle(ctx.getString(R.string.app_name))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
             .build()
-        NotificationManagerCompat.from(context).notify(ID_RESULT, notification)
+        NotificationManagerCompat.from(context).notify(id, notification)
     }
 
     // ---------- Mess-Erinnerung ----------

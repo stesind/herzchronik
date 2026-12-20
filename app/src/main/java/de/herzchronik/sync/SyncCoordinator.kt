@@ -118,7 +118,7 @@ class SyncCoordinator(private val app: HerzChronikApp) {
 
     private fun report(text: String) {
         _messages.tryEmit(text)
-        if (!uiVisible) Notifications.showResult(app, text)
+        Notifications.showResult(app, text)
     }
 
     /**
@@ -275,6 +275,7 @@ class SyncCoordinator(private val app: HerzChronikApp) {
         try {
             app.hc.write(items, app.ble.lastDeviceName, writeBp, writePulse, writeWeight)
             dao.markSynced(items.map { it.id })
+            Notifications.showHcSync(app, str(R.string.msg_hc_synced_count, items.size))
             SyncOutcome.Synced(items.size)
         } catch (e: Exception) {
             SyncOutcome.Failed(str(R.string.msg_hc_error, e.message.orEmpty()))

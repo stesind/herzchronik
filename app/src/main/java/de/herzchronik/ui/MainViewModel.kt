@@ -474,7 +474,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val inserted = ids.count { it != -1L }
             val duplicates = fromHc.size - inserted
             if (inserted > 0) autoBackup.scheduleBackup()
-            _message.value = if (inserted == 0 && duplicates > 0) {
+            val summary = if (inserted == 0 && duplicates > 0) {
                 "${str(R.string.msg_hc_import_none)} · ${str(R.string.msg_csv_duplicates_count, duplicates)}"
             } else {
                 buildList {
@@ -482,6 +482,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (duplicates > 0) add(str(R.string.msg_csv_duplicates_count, duplicates))
                 }.joinToString(" · ")
             }
+            _message.value = summary
+            if (inserted > 0) Notifications.showHcImport(herzChronikApp, summary)
         } catch (e: Exception) {
             _message.value = str(R.string.msg_hc_import_failed, e.message.orEmpty())
         }
@@ -508,10 +510,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         it.write(encoded.toByteArray(Charsets.UTF_8))
                     } ?: error(str(R.string.msg_file_open_failed))
                 }
-                _message.value = str(
+                val msg = str(
                     if (password.isNullOrEmpty()) R.string.msg_backup_exported
                     else R.string.msg_backup_exported_encrypted,
                 )
+                _message.value = msg
+                Notifications.showBackup(herzChronikApp, msg)
             } catch (e: Exception) {
                 _message.value = str(R.string.msg_backup_export_failed, e.message.orEmpty())
             }
@@ -574,6 +578,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }.joinToString(" · ")
                 _message.value = details
+                Notifications.showBackup(herzChronikApp, details)
                 onResult(true)
             } catch (_: BackupDecryptionException) {
                 _message.value = str(R.string.msg_backup_wrong_password)

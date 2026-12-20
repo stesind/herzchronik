@@ -7,6 +7,8 @@ import android.provider.DocumentsContract
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import de.herzchronik.HerzChronikApp
+import de.herzchronik.R
+import de.herzchronik.sync.Notifications
 import de.herzchronik.sync.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -235,6 +237,8 @@ class AutoBackupManager(private val app: HerzChronikApp) {
                 .remove(KEY_LAST_ERROR)
                 .apply()
             _state.value = readState()
+            val msg = AppLocale.wrap(app).getString(R.string.msg_auto_backup_done, fileName)
+            Notifications.showBackup(app, msg)
             Result.success(fileName)
         } catch (e: Exception) {
             val err = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
