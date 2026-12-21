@@ -1,7 +1,7 @@
 HerzChronik
 Copyright (C) 2026 Steffen Sindzinski
 
-HerzChronik is licensed under the GNU General Public License v3.0 or later
+HerzChronik is licensed under the GNU Affero General Public License v3.0 or later
 (see LICENSE).
 
 =========================================================================
@@ -9,7 +9,7 @@ THIRD-PARTY OPEN-SOURCE SOFTWARE NOTICES
 =========================================================================
 
 This application includes the following third-party libraries licensed
-under the Apache License, Version 2.0 (compatible with GPL-3.0):
+under the Apache License, Version 2.0 (compatible with AGPL-3.0):
 
 1. Kotlin Standard Library & Kotlinx Coroutines
    - Artifacts: org.jetbrains.kotlin:kotlin-stdlib,

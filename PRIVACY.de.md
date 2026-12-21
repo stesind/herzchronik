@@ -11,7 +11,7 @@ Stand: Dezember 2026
 - Kein Nutzerkonto und keine Registrierung
 - Keine Cloud-Server des Entwicklers
 - Keine Analyse-, Tracking-, Absturz- oder Werbe-SDKs
-- Vollständiger Quellcode öffentlich einsehbar unter GNU GPL v3.0 oder neuer
+- Vollständiger Quellcode öffentlich einsehbar unter GNU AGPL v3.0 oder neuer
 
 ## 2. Lokal gespeicherte Daten
 

@@ -11,7 +11,7 @@ Last updated: December 2026
 - No user account or registration
 - No cloud backend operated by the developer
 - No analytics, telemetry, crash reporting, or advertising SDKs
-- Full source code is publicly available under the GNU GPL v3.0 or later
+- Full source code is publicly available under the GNU AGPL v3.0 or later
 
 ## 2. Locally Stored Data
 

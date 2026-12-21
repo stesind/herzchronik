@@ -16,7 +16,7 @@
 
 Copyright © 2026 Steffen Sindzinski
 
-Der Quellcode dieser App steht unter der **GNU General Public License v3.0 oder neuer** (`GPL-3.0-or-later`). Informationen zu verwendeten Open-Source-Drittanbieterbibliotheken (Apache License 2.0) finden sich in der Datei [NOTICE](NOTICE).
+Der Quellcode dieser App steht unter der **GNU Affero General Public License v3.0 oder neuer** (`AGPL-3.0-or-later`). Informationen zu verwendeten Open-Source-Drittanbieterbibliotheken (Apache License 2.0) finden sich in der Datei [NOTICE](NOTICE).
 
 ## Hinweis zur Haftung & Medizinischer Ausschluss
 

@@ -275,7 +275,7 @@ def render_site(args: argparse.Namespace) -> None:
     </section>
 
     <footer>
-      <a href="{github_url_esc}">Quellcode auf GitHub (GPL-3.0-or-later)</a> ·
+      <a href="{github_url_esc}">Quellcode auf GitHub (AGPL-3.0-or-later)</a> ·
       <a href="{github_url_esc}/releases">GitHub Releases</a>
     </footer>
   </main>

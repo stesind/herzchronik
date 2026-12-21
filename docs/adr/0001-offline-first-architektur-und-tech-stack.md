@@ -5,7 +5,7 @@
 
 ## Kontext
 
-HerzChronik verwaltet sensible medizinische Daten (Blutdruck, Puls, Gewicht, Medikation, Notizen). Viele kommerzielle Blutdruck-Apps erzwingen Nutzerkonten, Cloud-Anbindung oder enthalten Analyse-/Werbe-SDKs. Gleichzeitig soll HerzChronik als schlankes, wartbares Open-Source-Projekt (`GPL-3.0-or-later`) vollständig lokal funktionieren und F-Droid-konform bleiben.
+HerzChronik verwaltet sensible medizinische Daten (Blutdruck, Puls, Gewicht, Medikation, Notizen). Viele kommerzielle Blutdruck-Apps erzwingen Nutzerkonten, Cloud-Anbindung oder enthalten Analyse-/Werbe-SDKs. Gleichzeitig soll HerzChronik als schlankes, wartbares Open-Source-Projekt (`AGPL-3.0-or-later`) vollständig lokal funktionieren und F-Droid-konform bleiben.
 
 ## Entscheidung
 

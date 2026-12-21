@@ -16,7 +16,7 @@
 
 Copyright © 2026 Steffen Sindzinski
 
-The source code of this app is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). Third-party open-source library notices (Apache License 2.0) are listed in [NOTICE](NOTICE).
+The source code of this app is licensed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`). Third-party open-source library notices (Apache License 2.0) are listed in [NOTICE](NOTICE).
 
 ## Liability & Medical Disclaimer
 
